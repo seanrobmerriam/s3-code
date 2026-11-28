@@ -9,20 +9,26 @@ export const entryKindSchema = z.enum(['directory', 'file'])
 const entry = z.object({ segments: pathSegmentsSchema.min(1) })
 const selectableEntry = entry.extend({ kind: entryKindSchema.optional() })
 
+export const readFileRequestSchema = entry
+export const saveFileRequestSchema = entry.extend({
+  text: z.string().refine((text) => !text.includes('\0')),
+  version: fileVersionSchema,
+})
+
+const revealCommand = selectableEntry.extend({ action: z.literal('reveal') })
+const renameCommand = selectableEntry.extend({
+  action: z.literal('rename'),
+  name: pathSegmentSchema.refine((name) => name.trim().length > 0),
+})
+const deleteCommand = selectableEntry.extend({ action: z.literal('delete') })
+
+export const fileActionSchema = z.discriminatedUnion('action', [revealCommand, renameCommand, deleteCommand])
 export const fileCommandSchema = z.discriminatedUnion('action', [
-  entry.extend({ action: z.literal('read') }),
-  entry.extend({
-    action: z.literal('save'),
-    text: z.string().refine((text) => !text.includes('\0')),
-    version: fileVersionSchema,
-  }),
-  selectableEntry.extend({ action: z.literal('reveal') }),
-  selectableEntry.extend({
-    action: z.literal('rename'),
-    name: pathSegmentSchema.refine((name) => name.trim().length > 0),
-  }),
-  selectableEntry.extend({ action: z.literal('delete') }),
+  readFileRequestSchema.extend({ action: z.literal('read') }),
+  saveFileRequestSchema.extend({ action: z.literal('save') }),
+  revealCommand, renameCommand, deleteCommand,
 ])
+export type FileAction = z.input<typeof fileActionSchema>
 
 export const fileSnapshotSchema = z.object({ text: z.string(), version: fileVersionSchema })
 export const fileSaveResultSchema = fileSnapshotSchema.pick({ version: true })
@@ -39,3 +45,5 @@ export const directoryListingSchema = z.object({
 
 export type DirectoryEntry = z.infer<typeof directoryEntrySchema>
 export type FileCommand = z.input<typeof fileCommandSchema>
+
+export type SaveFileRequest = z.input<typeof saveFileRequestSchema>

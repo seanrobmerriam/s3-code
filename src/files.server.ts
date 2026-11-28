@@ -5,8 +5,7 @@ import { link, lstat, open, readdir, realpath, rename, unlink } from 'node:fs/pr
 import { basename, dirname, join, sep } from 'node:path'
 import { promisify } from 'node:util'
 import trash from 'trash'
-import { directoryRequestSchema, fileCommandSchema } from './contracts/files'
-import { isLocalRequest } from './local.server'
+import type { DirectoryEntry, FileAction, SaveFileRequest } from './contracts/files'
 import { resolveEntry, validPlatformSegments, WorkspaceFileError } from './workspace.server'
 
 const maxFileBytes = 2 * 1024 * 1024
@@ -21,34 +20,17 @@ function lockEntry(path: string) {
   return () => busyEntries.delete(path)
 }
 
-function fileError(error: unknown, fallback: string, status: number) {
-  return error instanceof WorkspaceFileError
-    ? new Response(error.message, { status: error.status })
-    : new Response(fallback, { status })
-}
-
-export async function handleFiles(request: Request) {
-  if (!isLocalRequest(request)) return new Response('Forbidden', { status: 403 })
-  const parsed = directoryRequestSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success || !validPlatformSegments(parsed.data.segments)) return new Response('Invalid directory path.', { status: 400 })
-
-  const { segments } = parsed.data
-  try {
-    const { root, path } = await resolveEntry(segments, 'directory')
-    const entries = (await readdir(path, { withFileTypes: true }))
-      .map((entry) => ({
-        name: entry.name,
-        kind: entry.isDirectory() ? 'directory' : entry.isSymbolicLink() ? 'link' : 'file',
-      }))
-      .sort((a, b) => Number(b.kind === 'directory') - Number(a.kind === 'directory')
-        || a.name.localeCompare(b.name) || (a.name < b.name ? -1 : Number(a.name > b.name)))
-
-    return Response.json({ name: basename(root) || root, entries }, {
-      headers: { 'Cache-Control': 'no-store' },
-    })
-  } catch (error) {
-    return fileError(error, 'Could not read this folder.', 404)
-  }
+export async function listWorkspaceDirectory(segments: string[]) {
+  if (!validPlatformSegments(segments)) throw new WorkspaceFileError('Invalid directory path.', 400)
+  const { root, path } = await resolveEntry(segments, 'directory')
+  const entries = (await readdir(path, { withFileTypes: true }))
+    .map((entry): DirectoryEntry => ({
+      name: entry.name,
+      kind: entry.isDirectory() ? 'directory' : entry.isSymbolicLink() ? 'link' : 'file',
+    }))
+    .sort((a, b) => Number(b.kind === 'directory') - Number(a.kind === 'directory')
+      || a.name.localeCompare(b.name) || (a.name < b.name ? -1 : Number(a.name > b.name)))
+  return { name: basename(root) || root, entries }
 }
 
 function fileVersion(text: string | Uint8Array) {
@@ -110,6 +92,25 @@ async function saveTextFile(segments: string[], path: string, text: string, vers
   }
 }
 
+async function resolveWorkspaceFile(segments: string[]) {
+  if (!validPlatformSegments(segments)) throw new WorkspaceFileError('Invalid file path.', 400)
+  return (await resolveEntry(segments, 'file')).path
+}
+
+export async function readWorkspaceFile(segments: string[]) {
+  const path = await resolveWorkspaceFile(segments)
+  const { text, version } = await readTextFile(path)
+  return { text, version }
+}
+
+export async function saveWorkspaceFile({ segments, text, version }: SaveFileRequest) {
+  if (Buffer.byteLength(text, 'utf8') > maxFileBytes) {
+    throw new WorkspaceFileError('This file exceeds the 2 MB editor limit.', 413)
+  }
+  const path = await resolveWorkspaceFile(segments)
+  return { version: await saveTextFile(segments, path, text, version) }
+}
+
 async function revealInFileExplorer(path: string, directory: boolean) {
   if (process.platform === 'darwin') {
     await runFile('/usr/bin/open', directory ? [path] : ['-R', path], { timeout: 8000 })
@@ -168,53 +169,25 @@ async function renameEntry(path: string, name: string, directory: boolean) {
   }
 }
 
-export async function handleFile(request: Request) {
-  if (!isLocalRequest(request)) return new Response('Forbidden', { status: 403 })
-  const parsed = fileCommandSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return new Response('Invalid file request.', { status: 400 })
-  const input = parsed.data
+export async function changeWorkspaceEntry(input: FileAction) {
   const { action, segments } = input
-  if (!validPlatformSegments(segments)) return new Response('Invalid file path.', { status: 400 })
+  if (!validPlatformSegments(segments)) throw new WorkspaceFileError('Invalid file path.', 400)
   if (action === 'rename' && !validPlatformSegments([input.name])) {
-    return new Response('Enter a valid file name.', { status: 400 })
+    throw new WorkspaceFileError('Enter a valid file name.', 400)
   }
-  if (action === 'save' && Buffer.byteLength(input.text, 'utf8') > maxFileBytes) {
-    return new Response('This file exceeds the 2 MB editor limit.', { status: 413 })
+  const directory = input.kind === 'directory'
+  const { path } = await resolveEntry(segments, directory ? 'directory' : 'file')
+  if (action === 'reveal') {
+    await revealInFileExplorer(path, directory)
+    return null
   }
 
-  const directory = 'kind' in input && input.kind === 'directory'
+  const release = lockEntry(path)
   try {
-    const { path } = await resolveEntry(segments, directory ? 'directory' : 'file')
-    const headers = { 'Cache-Control': 'no-store' }
-    if (action === 'read') {
-      const file = await readTextFile(path)
-      return Response.json({ text: file.text, version: file.version }, { headers })
-    }
-    if (action === 'save') {
-      return Response.json({ version: await saveTextFile(segments, path, input.text, input.version) }, { headers })
-    }
-    if (action === 'reveal') {
-      await revealInFileExplorer(path, directory)
-    } else {
-      const release = lockEntry(path)
-      try {
-        if (action === 'rename') await renameEntry(path, input.name, directory)
-        else await trash(path, { glob: false })
-      } finally {
-        release()
-      }
-    }
-    return new Response(null, { status: 204, headers })
-  } catch (error) {
-    const entry = directory ? 'folder' : 'file'
-    const messages: Record<string, string> = {
-      read: 'Could not open this file.',
-      save: 'Could not save this file.',
-      reveal: 'Could not open the system file explorer.',
-      rename: `Could not rename this ${entry}.`,
-      delete: `Could not move this ${entry} to the trash.`,
-    }
-    const status = (error as NodeJS.ErrnoException).code === 'ENOENT' ? 404 : 500
-    return fileError(error, messages[action], status)
+    if (action === 'rename') await renameEntry(path, input.name, directory)
+    else await trash(path, { glob: false })
+    return null
+  } finally {
+    release()
   }
 }

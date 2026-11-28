@@ -1,26 +1,15 @@
 import { FloatingPanel } from '@ark-ui/react/floating-panel'
 import { Portal } from '@ark-ui/react/portal'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { languages } from '@codemirror/language-data'
 import { gruvboxDark } from '@uiw/codemirror-theme-gruvbox-dark'
 import CodeMirror, { EditorView, type Extension } from '@uiw/react-codemirror'
 import { FileCode2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { fileSaveResultSchema, fileSnapshotSchema, type FileCommand } from './contracts/files'
+import { fileQueryOptions, saveFileMutationOptions } from './workspace.queries'
 
 const editorLabel = EditorView.contentAttributes.of({ 'aria-label': 'File contents' })
 const basicSetup = { foldGutter: true, highlightActiveLine: true }
-
-async function fileRequest(body: Extract<FileCommand, { action: 'read' | 'save' }>, signal?: AbortSignal) {
-  const response = await fetch('/api/file', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-    signal,
-  })
-  if (!response.ok) throw new Error(await response.text())
-  const result: unknown = await response.json()
-  return result
-}
 
 type EditorProps = {
   segments: string[]
@@ -37,7 +26,9 @@ export default function FileEditor({ segments, switchBlocked, onClose, onProtect
   const [savedMessage, setSavedMessage] = useState('')
   const [error, setError] = useState('')
   const [closeBlocked, setCloseBlocked] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const queryClient = useQueryClient()
+  const saveMutation = useMutation(saveFileMutationOptions(queryClient))
+  const saving = saveMutation.isPending
   const [attempt, setAttempt] = useState(0)
   const [editorRevision, setEditorRevision] = useState(0)
   const width = Math.min(780, window.innerWidth - 16)
@@ -46,7 +37,7 @@ export default function FileEditor({ segments, switchBlocked, onClose, onProtect
 
   useEffect(() => {
     const controller = new AbortController()
-    fileRequest({ action: 'read', segments }, controller.signal).then((result) => fileSnapshotSchema.parse(result))
+    queryClient.fetchQuery(fileQueryOptions(segments))
       .then(({ text, version }) => {
         if (controller.signal.aborted) return
         const newline = text.match(/\r\n|\n|\r/)?.[0] ?? '\n'
@@ -57,7 +48,7 @@ export default function FileEditor({ segments, switchBlocked, onClose, onProtect
         if (!controller.signal.aborted) setError(failure.message)
       })
     return () => controller.abort()
-  }, [segments, attempt])
+  }, [segments, attempt, queryClient])
 
   useEffect(() => {
     let active = true
@@ -71,20 +62,17 @@ export default function FileEditor({ segments, switchBlocked, onClose, onProtect
 
   async function save() {
     if (!dirty || !snapshot || saving) return
-    setSaving(true)
     setError('')
     setSavedMessage('')
     try {
       const text = snapshot.newline === '\n' ? draft : draft.replace(/\n/g, snapshot.newline)
-      const { version } = fileSaveResultSchema.parse(await fileRequest({ action: 'save', segments, text, version: snapshot.version }))
+      const { version } = await saveMutation.mutateAsync({ segments, text, version: snapshot.version })
       setSnapshot({ ...snapshot, text: draft, version })
       setSavedMessage('Saved')
       setCloseBlocked(false)
       onProtectedChange(false)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save this file.')
-    } finally {
-      setSaving(false)
     }
   }
 

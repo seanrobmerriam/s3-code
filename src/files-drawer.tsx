@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { createTreeCollection } from '@ark-ui/react/collection'
 import { Drawer } from '@ark-ui/react/drawer'
 import { Menu } from '@ark-ui/react/menu'
@@ -6,8 +7,9 @@ import { TreeView } from '@ark-ui/react/tree-view'
 import { ChevronRight, File, FileCode2, Folder, FolderOpen, Link, Pencil, Terminal, Trash2, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type KeyboardEvent } from 'react'
 
-import { directoryListingSchema, type DirectoryEntry } from './contracts/files'
-import { FileActionDialog, runFileAction } from './file-action-dialog'
+import type { DirectoryEntry } from './contracts/files'
+import { directoryQueryOptions, fileActionMutationOptions } from './workspace.queries'
+import { FileActionDialog } from './file-action-dialog'
 
 const FileEditor = lazy(() => import('./file-editor'))
 
@@ -34,15 +36,8 @@ function openKeyboardMenu(event: KeyboardEvent<HTMLElement>) {
   }))
 }
 
-async function readDirectory(segments: string[], signal: AbortSignal) {
-  const response = await fetch('/api/files', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ segments }),
-    signal,
-  })
-  if (!response.ok) throw new Error(await response.text())
-  const { name, entries } = directoryListingSchema.parse(await response.json())
+async function readDirectory(queryClient: QueryClient, segments: string[]) {
+  const { name, entries } = await queryClient.fetchQuery(directoryQueryOptions(segments))
   const children = entries.map((entry): FileNode => {
     const path = [...segments, entry.name]
     return { ...entry, id: JSON.stringify(path), segments: path, childrenCount: entry.kind === 'directory' ? 1 : undefined }
@@ -120,6 +115,8 @@ function FileTree({ onOpenFile, onOpenFolder, onFileChanged, protectedPath }: {
   onFileChanged: (node: FileSelection, replacement?: FileNode) => void
   protectedPath?: string[]
 }) {
+  const queryClient = useQueryClient()
+  const fileAction = useMutation(fileActionMutationOptions(queryClient))
   const [collection, setCollection] = useState<ReturnType<typeof createTreeCollection<FileNode>>>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -128,7 +125,7 @@ function FileTree({ onOpenFile, onOpenFolder, onFileChanged, protectedPath }: {
 
   useEffect(() => {
     const controller = new AbortController()
-    void readDirectory([], controller.signal).then(({ name, children }) => {
+    void readDirectory(queryClient, []).then(({ name, children }) => {
       if (controller.signal.aborted) return
       setCollection(createTreeCollection<FileNode>({
         rootNode: { name, kind: 'directory', id: '[]', segments: [], children },
@@ -139,7 +136,7 @@ function FileTree({ onOpenFile, onOpenFolder, onFileChanged, protectedPath }: {
       if (!controller.signal.aborted) setError('Could not load the working directory.')
     })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, queryClient])
 
   if (!collection) {
     return (
@@ -162,7 +159,7 @@ function FileTree({ onOpenFile, onOpenFolder, onFileChanged, protectedPath }: {
       if (target.kind === 'directory') onOpenFolder(target)
       else onOpenFile(target)
     } else if (action === 'reveal') {
-      void runFileAction('reveal', target.segments, undefined, target.kind).catch((failure: Error) => setError(failure.message))
+      void fileAction.mutateAsync({ action: 'reveal', segments: target.segments, kind: target.kind }).catch((failure: Error) => setError(failure.message))
     } else if (action === 'rename' || action === 'delete') {
       if (protectedPath && includesPath(target.segments, protectedPath)) {
         setError(`Save or discard edits in the editor before renaming or deleting this ${folderSelected ? 'folder' : 'file'}.`)
@@ -199,9 +196,9 @@ function FileTree({ onOpenFile, onOpenFolder, onFileChanged, protectedPath }: {
   return (
     <div className="files-body">
       <TreeView.Root collection={collection} lazyMount
-        loadChildren={async ({ node, signal }) => {
+        loadChildren={async ({ node }) => {
           setError('')
-          return (await readDirectory(node.segments, signal)).children
+          return (await readDirectory(queryClient, node.segments)).children
         }}
         onLoadChildrenComplete={({ collection }) => setCollection(collection)}
         onLoadChildrenError={({ nodes }) => setError(`Could not open ${nodes.map(({ node }) => node.name).join(', ')}.`)}

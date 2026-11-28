@@ -11,9 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
-import { Route as ApiCodexRouteImport } from './routes/api.codex'
-import { Route as ApiFileRouteImport } from './routes/api.file'
-import { Route as ApiFilesRouteImport } from './routes/api.files'
 import { Route as ApiTerminalRouteImport } from './routes/api.terminal'
 
 const IndexRoute = IndexRouteImport.update({
@@ -26,21 +23,6 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiCodexRoute = ApiCodexRouteImport.update({
-  id: '/api/codex',
-  path: '/api/codex',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiFileRoute = ApiFileRouteImport.update({
-  id: '/api/file',
-  path: '/api/file',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiFilesRoute = ApiFilesRouteImport.update({
-  id: '/api/files',
-  path: '/api/files',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ApiTerminalRoute = ApiTerminalRouteImport.update({
   id: '/api/terminal',
   path: '/api/terminal',
@@ -50,61 +32,30 @@ const ApiTerminalRoute = ApiTerminalRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
-  '/api/codex': typeof ApiCodexRoute
-  '/api/file': typeof ApiFileRoute
-  '/api/files': typeof ApiFilesRoute
   '/api/terminal': typeof ApiTerminalRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
-  '/api/codex': typeof ApiCodexRoute
-  '/api/file': typeof ApiFileRoute
-  '/api/files': typeof ApiFilesRoute
   '/api/terminal': typeof ApiTerminalRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/chat': typeof ApiChatRoute
-  '/api/codex': typeof ApiCodexRoute
-  '/api/file': typeof ApiFileRoute
-  '/api/files': typeof ApiFilesRoute
   '/api/terminal': typeof ApiTerminalRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths:
-    | '/'
-    | '/api/chat'
-    | '/api/codex'
-    | '/api/file'
-    | '/api/files'
-    | '/api/terminal'
+  fullPaths: '/' | '/api/chat' | '/api/terminal'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/api/chat'
-    | '/api/codex'
-    | '/api/file'
-    | '/api/files'
-    | '/api/terminal'
-  id:
-    | '__root__'
-    | '/'
-    | '/api/chat'
-    | '/api/codex'
-    | '/api/file'
-    | '/api/files'
-    | '/api/terminal'
+  to: '/' | '/api/chat' | '/api/terminal'
+  id: '__root__' | '/' | '/api/chat' | '/api/terminal'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiChatRoute: typeof ApiChatRoute
-  ApiCodexRoute: typeof ApiCodexRoute
-  ApiFileRoute: typeof ApiFileRoute
-  ApiFilesRoute: typeof ApiFilesRoute
   ApiTerminalRoute: typeof ApiTerminalRoute
 }
 
@@ -124,27 +75,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/codex': {
-      id: '/api/codex'
-      path: '/api/codex'
-      fullPath: '/api/codex'
-      preLoaderRoute: typeof ApiCodexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/file': {
-      id: '/api/file'
-      path: '/api/file'
-      fullPath: '/api/file'
-      preLoaderRoute: typeof ApiFileRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/files': {
-      id: '/api/files'
-      path: '/api/files'
-      fullPath: '/api/files'
-      preLoaderRoute: typeof ApiFilesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/terminal': {
       id: '/api/terminal'
       path: '/api/terminal'
@@ -158,9 +88,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiChatRoute: ApiChatRoute,
-  ApiCodexRoute: ApiCodexRoute,
-  ApiFileRoute: ApiFileRoute,
-  ApiFilesRoute: ApiFilesRoute,
   ApiTerminalRoute: ApiTerminalRoute,
 }
 export const routeTree = rootRouteImport

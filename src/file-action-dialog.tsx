@@ -2,26 +2,19 @@ import { Dialog } from '@ark-ui/react/dialog'
 import { Portal } from '@ark-ui/react/portal'
 import { useRef, useState, type FormEvent } from 'react'
 
-type FileAction = 'rename' | 'delete'
-
-export async function runFileAction(action: FileAction | 'reveal', segments: string[], name?: string, kind: 'file' | 'directory' = 'file') {
-  const response = await fetch('/api/file', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action, segments, name, kind }),
-  })
-  if (!response.ok) throw new Error(await response.text())
-}
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { fileActionMutationOptions } from './workspace.queries'
 
 export function FileActionDialog({ action, file, onCancel, onSuccess }: {
-  action: FileAction
+  action: 'rename' | 'delete'
   file: { name: string; segments: string[]; kind: 'file' | 'directory' }
   onCancel: () => void
   onSuccess: (name?: string) => void
 }) {
   const [name, setName] = useState(file.name)
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const mutation = useMutation(fileActionMutationOptions(useQueryClient()))
+  const pending = mutation.isPending
   const input = useRef<HTMLInputElement>(null)
   const cancel = useRef<HTMLButtonElement>(null)
   const renaming = action === 'rename'
@@ -32,14 +25,12 @@ export function FileActionDialog({ action, file, onCancel, onSuccess }: {
     event.preventDefault()
     if (pending || invalid) return
     setError('')
-    setPending(true)
     try {
-      const newName = renaming ? name : undefined
-      await runFileAction(action, file.segments, newName, file.kind)
-      onSuccess(newName)
+      const entry = { segments: file.segments, kind: file.kind }
+      await mutation.mutateAsync(renaming ? { ...entry, action, name } : { ...entry, action })
+      onSuccess(renaming ? name : undefined)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not complete the file action.')
-      setPending(false)
     }
   }
 

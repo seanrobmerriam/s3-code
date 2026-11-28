@@ -3,8 +3,6 @@ import { createRequire } from 'node:module'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, PROTOCOL_VERSION, ndJsonStream, type ClientContext, type PromptResponse } from '@agentclientprotocol/sdk'
 import type { Message } from './contracts/chat'
-import { codexCommandSchema } from './contracts/codex'
-import { isLocalRequest } from './local.server'
 
 const require = createRequire(import.meta.url)
 let loginPending = false
@@ -61,24 +59,25 @@ async function signedIn(agent: ClientContext) {
   return status.type === 'chat-gpt'
 }
 
-export async function handleCodexAccount(request: Request) {
-  if (!isLocalRequest(request)) return new Response('Forbidden', { status: 403 })
-  const parsed = codexCommandSchema.safeParse(await request.json().catch(() => null))
-  if (!parsed.success) return new Response('Invalid action', { status: 400 })
-  const { action } = parsed.data
-  if (action === 'login' && loginPending) return new Response('A sign-in is already in progress.', { status: 409 })
+export async function updateCodexAccount(action: 'status' | 'login', requestSignal: AbortSignal) {
+  if (action === 'login' && loginPending) {
+    return { ok: false, code: 'conflict', message: 'A sign-in is already in progress.' } as const
+  }
   if (action === 'login') loginPending = true
   try {
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(action === 'login' ? 300000 : 30000)])
+    const signal = AbortSignal.any([requestSignal, AbortSignal.timeout(action === 'login' ? 300000 : 30000)])
     const connected = await withCodex(signal, async (agent) => {
       if (action === 'login') await agent.request('authenticate', { methodId: 'chat-gpt' })
       return signedIn(agent)
     })
-    return Response.json({ connected }, { headers: { 'Cache-Control': 'no-store' } })
+    return { ok: true, data: { connected } } as const
   } catch {
-    return new Response(action === 'login'
-      ? 'Codex sign-in did not complete. Try again or run codex login in your terminal.'
-      : 'Could not check Codex sign-in. Try again.', { status: 502 })
+    return {
+      ok: false, code: 'provider_failure',
+      message: action === 'login'
+        ? 'Codex sign-in did not complete. Try again or run codex login in your terminal.'
+        : 'Could not check Codex sign-in. Try again.',
+    } as const
   } finally {
     if (action === 'login') loginPending = false
   }

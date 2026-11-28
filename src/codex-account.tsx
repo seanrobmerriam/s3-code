@@ -1,52 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
-import { codexStatusSchema } from './contracts/codex'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
+import { codexSignInMutationOptions, codexStatusQuery } from './workspace.queries'
 
 export function CodexAccount() {
-  const [connected, setConnected] = useState(false)
-  const [pending, setPending] = useState<'status' | 'login' | null>('status')
-  const [error, setError] = useState('')
+  const queryClient = useQueryClient()
+  const status = useQuery(codexStatusQuery)
+  const signIn = useMutation(codexSignInMutationOptions(queryClient))
   const active = useRef<AbortController | null>(null)
 
-  async function update(action: 'status' | 'login') {
-    active.current?.abort()
+  useEffect(() => () => active.current?.abort(), [])
+
+  function login() {
     const controller = new AbortController()
     active.current = controller
-    setPending(action)
-    setError('')
-    try {
-      const response = await fetch('/api/codex', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-        signal: controller.signal,
-      })
-      if (!response.ok) throw new Error(await response.text())
-      const result = codexStatusSchema.parse(await response.json())
-      if (!controller.signal.aborted) {
-        setConnected(result.connected)
-        if (action === 'login' && !result.connected) setError('ChatGPT sign-in did not complete.')
-      }
-    } catch (failure) {
-      if (!controller.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : 'Could not connect to Codex.')
-      }
-    } finally {
-      if (!controller.signal.aborted) setPending(null)
-    }
+    signIn.mutate(controller.signal)
   }
 
-  useEffect(() => {
-    void update('status')
-    return () => active.current?.abort()
-  }, [])
-
+  const error = signIn.error ?? (signIn.isIdle ? status.error : null)
   return (
     <div className="codex-account">
-      {connected ? <span role="status">ChatGPT connected</span> :
-        <button type="button" className="codex-signin" disabled={pending !== null} onClick={() => void update('login')}>
-          {pending === 'login' ? 'Waiting for ChatGPT…' : pending === 'status' ? 'Checking sign-in…' : 'Sign in with ChatGPT'}
+      {status.data?.connected ? <span role="status">ChatGPT connected</span> :
+        <button type="button" className="codex-signin" disabled={signIn.isPending || status.isPending} onClick={login}>
+          {signIn.isPending ? 'Waiting for ChatGPT…' : status.isPending ? 'Checking sign-in…' : 'Sign in with ChatGPT'}
         </button>}
-      {error && <small className="error" role="alert">{error}</small>}
+      {error && <small className="error" role="alert">{error.message}</small>}
     </div>
   )
 }
