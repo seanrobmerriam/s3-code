@@ -1,0 +1,144 @@
+import { Dialog } from '@ark-ui/react/dialog'
+import { Menu } from '@ark-ui/react/menu'
+import { Portal } from '@ark-ui/react/portal'
+import { FolderPlus, Pencil, Settings, Trash2 } from 'lucide-react'
+import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import type { Provider } from './contracts/chat'
+import type { Project } from './contracts/workspace'
+
+type Target = { id: string; kind: 'project' | 'chat' }
+export type SidebarAction = 'settings' | 'move' | 'rename' | 'delete'
+export type SidebarSelection = Target & { action: SidebarAction }
+export type SidebarValues = { name: string; provider?: Provider; projectId: string }
+
+export function SidebarMenus({ children, onAction }: {
+  children: ReactNode
+  onAction: (selection: SidebarSelection) => void
+}) {
+  const [trigger, setTrigger] = useState<string | null>(null)
+  const isProject = trigger?.startsWith('project:') ?? false
+
+  return (
+    <Menu.Root lazyMount unmountOnExit positioning={{ strategy: 'fixed' }}
+      onTriggerValueChange={({ value }) => setTrigger(value)}
+      onSelect={({ value }) => {
+        if (!trigger) return
+        onAction({ kind: isProject ? 'project' : 'chat', id: trigger.slice(trigger.indexOf(':') + 1), action: value as SidebarAction })
+      }}>
+      {children}
+      <Portal>
+        <Menu.Positioner className="sidebar-menu-position">
+          <Menu.Content className="file-menu">
+            {isProject
+              ? <Menu.Item value="settings"><Settings size={15} />Settings</Menu.Item>
+              : <Menu.Item value="move"><FolderPlus size={15} />Add to Project</Menu.Item>}
+            <Menu.Item value="rename"><Pencil size={15} />Rename</Menu.Item>
+            <Menu.Separator />
+            <Menu.Item value="delete" className="file-menu-delete"><Trash2 size={15} />Delete</Menu.Item>
+          </Menu.Content>
+        </Menu.Positioner>
+      </Portal>
+    </Menu.Root>
+  )
+}
+
+function openKeyboardMenu(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+  event.preventDefault()
+  const { left, bottom } = event.currentTarget.getBoundingClientRect()
+  event.currentTarget.dispatchEvent(new MouseEvent('contextmenu', {
+    bubbles: true, cancelable: true, clientX: left + 20, clientY: bottom,
+  }))
+}
+
+export function SidebarRow({ id, kind, active, onClick, children }: Target & {
+  active: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Menu.ContextTrigger asChild value={`${kind}:${id}`}>
+      <button type="button" className="side-row" data-active={active}
+        aria-current={active ? 'true' : undefined} onClick={onClick} onKeyDown={openKeyboardMenu}>
+        {children}
+      </button>
+    </Menu.ContextTrigger>
+  )
+}
+
+export function SidebarActionDialog({ selection, name, provider, projectId, projects, chatCount, onCancel, onSubmit }: {
+  selection: SidebarSelection
+  name: string
+  provider?: Provider
+  projectId?: string
+  projects: Project[]
+  chatCount: number
+  onCancel: () => void
+  onSubmit: (values: SidebarValues) => void
+}) {
+  const fieldId = useId()
+  const [nextName, setNextName] = useState(name)
+  const [nextProvider, setNextProvider] = useState<Provider | undefined>(provider)
+  const destinations = projects.filter((project) => project.id !== projectId)
+  const [destination, setDestination] = useState(destinations[0]?.id ?? '')
+  const { action, kind } = selection
+  const deleting = action === 'delete'
+  const moving = action === 'move'
+  const settings = action === 'settings'
+  const title = settings ? 'Project settings' : moving ? 'Add to project' : `${deleting ? 'Delete' : 'Rename'} ${kind}`
+  const hasName = settings || action === 'rename'
+  const valid = hasName ? !!nextName.trim() : !moving || !!destination
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (valid) onSubmit({ name: nextName.trim(), provider: nextProvider, projectId: destination })
+  }
+
+  return (
+    <Dialog.Root open role={deleting ? 'alertdialog' : 'dialog'} onOpenChange={({ open }) => { if (!open) onCancel() }}>
+      <Portal>
+        <Dialog.Backdrop className="scrim" />
+        <Dialog.Positioner className="project-position">
+          <Dialog.Content className="project-dialog sidebar-action-dialog">
+            <Dialog.Title>{title}</Dialog.Title>
+            <form onSubmit={submit}>
+              {hasName && <>
+                <label htmlFor={fieldId}>{kind === 'project' ? 'Project name' : 'Chat name'}</label>
+                <input id={fieldId} value={nextName} onChange={(event) => setNextName(event.target.value)} maxLength={60} required />
+              </>}
+              {settings && <div className="sidebar-action-field">
+                <label htmlFor={`${fieldId}-provider`}>Default provider for new chats</label>
+                <select id={`${fieldId}-provider`} value={nextProvider ?? ''} onChange={(event) => {
+                  const value = event.target.value
+                  setNextProvider(value === 'codex' || value === 'endpoint' ? value : undefined)
+                }}>
+                  <option value="">Use workspace default</option>
+                  <option value="endpoint">Model endpoint</option>
+                  <option value="codex">Codex</option>
+                </select>
+              </div>}
+              {moving && (destinations.length ? <>
+                <Dialog.Description>Move <strong>{name}</strong> to another project.</Dialog.Description>
+                <label htmlFor={fieldId}>Project</label>
+                <select id={fieldId} value={destination} onChange={(event) => setDestination(event.target.value)}>
+                  {destinations.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}
+                </select>
+              </> : <Dialog.Description>Create another project before moving this chat.</Dialog.Description>)}
+              {deleting && <Dialog.Description>
+                Delete <strong>{name}</strong>?
+                {kind === 'project' && chatCount > 0 && ` Its chats will move to ${destinations[0]?.name ?? 'a new Workspace project'}.`}
+                {kind === 'chat' && ' This removes its conversation history.'}
+              </Dialog.Description>}
+              <div className="dialog-actions">
+                <Dialog.CloseTrigger>Cancel</Dialog.CloseTrigger>
+                <button type="submit" className={deleting ? 'file-delete-button' : undefined} disabled={!valid}>
+                  {deleting ? 'Delete' : moving ? 'Move chat' : settings ? 'Save settings' : 'Rename'}
+                </button>
+              </div>
+            </form>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+  )
+}
