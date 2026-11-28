@@ -9,14 +9,14 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import Markdown from 'react-markdown'
 import { streamReply } from '../chat-client'
 import type { Provider } from '../contracts/chat'
-import { readWorkspaceSnapshot, type Chat } from '../contracts/workspace'
+import { resolveWorkspaceSelection, workspaceSearchSchema, type Chat } from '../contracts/workspace'
 import { CodexAccount } from '../codex-account'
 import { FilesDrawer } from '../files-drawer'
 import { SidebarActionDialog, SidebarMenus, SidebarRow, type SidebarSelection, type SidebarValues } from '../sidebar-actions'
 import { TerminalDrawer } from '../terminal-drawer'
-import { initialWorkspace, legacyWorkspaceKey } from '../workspace.migration'
+import { useWorkspace } from '../use-workspace'
 
-export const Route = createFileRoute('/')({ component: Workspace })
+export const Route = createFileRoute('/')({ validateSearch: workspaceSearchSchema, component: Workspace })
 
 const suggestions = [
   { icon: FileSearch, title: 'Understand a codebase', text: 'Help me understand this codebase. I’ll share its structure and entry points.' },
@@ -25,8 +25,7 @@ const suggestions = [
 ]
 
 function Workspace() {
-  const [data, setData] = useState(initialWorkspace)
-  const [storageState, setStorageState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const { data, ready, failed, writeFailed, retry, update } = useWorkspace()
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [terminalSegments, setTerminalSegments] = useState<string[]>([])
   const [sidebar, setSidebar] = useState(false)
@@ -35,92 +34,95 @@ function Workspace() {
   const [running, setRunning] = useState('')
   const [error, setError] = useState<{ id: string; text: string }>()
   const [sidebarAction, setSidebarAction] = useState<SidebarSelection>()
-  const [storageWriteFailed, setStorageWriteFailed] = useState(false)
+  const [reply, setReply] = useState('')
   const request = useRef<AbortController | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
-  const project = data.projects.find(({ id }) => id === data.projectId) ?? data.projects[0]
-  const chat = data.chats.find(({ id }) => id === data.chatId)
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const selection = resolveWorkspaceSelection(data, search)
+  const project = data.projects.find(({ id }) => id === selection.project) ?? data.projects[0]
+  const chat = data.chats.find(({ id }) => id === selection.chat)
   const provider = (chat ? chat.provider : project.provider ?? data.provider) ?? 'endpoint'
   const actionProject = sidebarAction?.kind === 'project' ? data.projects.find((item) => item.id === sidebarAction.id) : undefined
   const actionChat = sidebarAction?.kind === 'chat' ? data.chats.find((item) => item.id === sidebarAction.id) : undefined
 
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(legacyWorkspaceKey)
-      if (saved !== null) setData(readWorkspaceSnapshot(saved))
-      setStorageState('ready')
-    } catch { setStorageState('failed') }
-    return () => request.current?.abort()
-  }, [])
-
-  useEffect(() => {
-    if (storageState === 'ready') {
-      try {
-        localStorage.setItem(legacyWorkspaceKey, JSON.stringify(data))
-        setStorageWriteFailed(false)
-      } catch { setStorageWriteFailed(true) }
-    }
-  }, [data, storageState])
+  useEffect(() => () => request.current?.abort(), [])
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [chat])
+  }, [chat, reply])
 
-  function select(projectId: string, chatId = '') {
-    setData((value) => ({ ...value, projectId, chatId }))
+  useEffect(() => {
+    if (!ready || search.project !== undefined || search.chat !== undefined) return
+    void navigate({ search: { project: selection.project, chat: selection.chat }, replace: true })
+  }, [ready, search.project, search.chat, selection.project, selection.chat, navigate])
+
+  function resetComposer() {
     setDraft('')
     setSidebar(false)
   }
 
-  function addProject(name: string) {
+  function select(projectId: string, chatId?: string) {
+    resetComposer()
+    return navigate({ search: { project: projectId, chat: chatId } })
+  }
+
+  async function addProject(name: string) {
     const id = crypto.randomUUID()
-    setData((value) => ({
-      ...value, projects: [...value.projects, { id, name }], projectId: id, chatId: '',
+    const saved = await update((value) => ({
+      ...value, projects: [...value.projects, { id, name }],
     }))
+    if (!saved) return false
     setProjectsExpanded(true)
-    setDraft('')
-    setSidebar(false)
+    await select(id)
+    return true
   }
 
-  function applySidebarAction(selection: SidebarSelection, fields: SidebarValues) {
+  async function applySidebarAction(selection: SidebarSelection, fields: SidebarValues) {
     const { action, id, kind } = selection
-    if (action === 'delete' && kind === 'chat') {
-      if (running === id) request.current?.abort()
-      if (chat?.id === id) setDraft('')
-      setData((value) => ({
-        ...value, chats: value.chats.filter((item) => item.id !== id),
-        chatId: value.chatId === id ? '' : value.chatId,
-      }))
-    } else if (action === 'delete' && kind === 'project') {
-      const replacement = { id: crypto.randomUUID(), name: 'Workspace' }
-      setData((value) => {
-        const remaining = value.projects.filter((item) => item.id !== id)
-        const destination = remaining[0] ?? replacement
+    const saved = await update((value) => {
+      if (action === 'delete' && kind === 'chat') {
         return {
-          ...value,
-          projects: remaining.length ? remaining : [destination],
+          ...value, chats: value.chats.filter((item) => item.id !== id),
+          chatId: value.chatId === id ? '' : value.chatId,
+        }
+      }
+      if (action === 'delete' && kind === 'project') {
+        const remaining = value.projects.filter((item) => item.id !== id)
+        const destination = remaining[0] ?? { id: crypto.randomUUID(), name: 'Workspace' }
+        return {
+          ...value, projects: remaining.length ? remaining : [destination],
           chats: value.chats.map((item) => item.project === id ? { ...item, project: destination.id } : item),
           projectId: value.projectId === id ? destination.id : value.projectId,
         }
-      })
-    } else if (action === 'move' && kind === 'chat') {
-      setData((value) => {
-        if (!value.projects.some((item) => item.id === fields.projectId)) return value
+      }
+      if (action === 'move' && kind === 'chat') {
+        if (!value.projects.some((item) => item.id === fields.projectId)) throw new Error('The destination no longer exists.')
         return {
           ...value, chats: value.chats.map((item) => item.id === id ? { ...item, project: fields.projectId } : item),
           projectId: value.chatId === id ? fields.projectId : value.projectId,
         }
-      })
-    } else if (kind === 'project') {
-      setData((value) => ({
-        ...value, projects: value.projects.map((item) => item.id === id
-          ? { ...item, name: fields.name, provider: action === 'settings' ? fields.provider : item.provider } : item),
-      }))
-    } else if (action === 'rename') {
-      setData((value) => ({
-        ...value, chats: value.chats.map((item) => item.id === id ? { ...item, title: fields.name } : item),
-      }))
+      }
+      if (kind === 'project') {
+        return {
+          ...value, projects: value.projects.map((item) => item.id === id
+            ? { ...item, name: fields.name, provider: action === 'settings' ? fields.provider : item.provider } : item),
+        }
+      }
+      return { ...value, chats: value.chats.map((item) => item.id === id ? { ...item, title: fields.name } : item) }
+    })
+    if (!saved) return
+    if (action === 'delete' && kind === 'chat') {
+      if (running === id) request.current?.abort()
+      if (chat?.id === id) setDraft('')
+    }
+    if (action === 'move' && chat?.id === id) {
+      await navigate({ search: { project: fields.projectId, chat: id }, replace: true })
+    } else if (action === 'delete' && (kind === 'project' ? project.id === id : chat?.id === id)) {
+      const destination = kind === 'project' ? saved.projects[0].id : project.id
+      const movedChat = kind === 'project' ? saved.chats.find((item) => item.id === chat?.id) : undefined
+      await navigate({ search: { project: movedChat?.project ?? destination, chat: movedChat?.id }, replace: true })
     }
     setSidebarAction(undefined)
   }
@@ -128,30 +130,52 @@ function Workspace() {
   async function submit(event: FormEvent) {
     event.preventDefault()
     const content = draft.trim()
-    if (!content || request.current) return
+    if (!content || request.current || !ready) return
     const id = chat?.id ?? crypto.randomUUID()
-    const messages = [...(chat?.messages ?? []), { role: 'user' as const, content }]
-    const nextChat: Chat = { id, project: project.id, provider, title: chat?.title ?? content.replace(/\s+/g, ' ').slice(0, 54), messages }
-    setData((value) => ({ ...value, chatId: id, chats: [nextChat, ...value.chats.filter((item) => item.id !== id)] }))
-    setDraft('')
-    setError(undefined)
-    setRunning(id)
     const controller = new AbortController()
     request.current = controller
+    setRunning(id)
+    setError(undefined)
+    let partial = ''
     try {
-      await streamReply(messages, provider, (reply) => {
-        setData((value) => ({
-          ...value, chats: value.chats.map((item) => item.id === id
-            ? { ...item, messages: [...messages, { role: 'assistant', content: reply }] } : item),
+      const saved = await update((value) => {
+        const current = value.chats.find((item) => item.id === id)
+        if (chat && !current) throw new Error('The chat no longer exists.')
+        const nextChat: Chat = {
+          id, project: current?.project ?? project.id, provider,
+          title: current?.title ?? content.replace(/\s+/g, ' ').slice(0, 54),
+          messages: [...(current?.messages ?? []), { role: 'user', content }],
+        }
+        return { ...value, chats: [nextChat, ...value.chats.filter((item) => item.id !== id)] }
+      })
+      const sent = saved?.chats.find((item) => item.id === id)
+      if (!sent) return
+      if (!chat) void navigate({ search: { project: sent.project, chat: sent.id } })
+      setDraft((current) => current === draft ? '' : current)
+      try {
+        await streamReply(sent.messages, provider, (text) => {
+          partial = text
+          setReply(text)
+        }, controller.signal)
+      } catch (failure) {
+        if (!controller.signal.aborted) {
+          setError({ id, text: failure instanceof Error ? failure.message : 'The reply failed.' })
+        }
+      }
+      if (partial) {
+        const completed = await update((value) => ({
+          ...value, chats: value.chats.map((item) => {
+            if (item.id !== id) return item
+            if (JSON.stringify(item.messages) !== JSON.stringify(sent.messages)) throw new Error('The conversation changed in another tab.')
+            return { ...item, messages: [...item.messages, { role: 'assistant', content: partial }] }
+          }),
         }))
-      }, controller.signal)
-    } catch (failure) {
-      if (!controller.signal.aborted) {
-        setError({ id, text: failure instanceof Error ? failure.message : 'The reply failed.' })
+        if (!completed) setError({ id, text: 'The reply could not be saved.' })
       }
     } finally {
       request.current = null
       setRunning('')
+      setReply('')
     }
   }
 
@@ -169,7 +193,7 @@ function Workspace() {
         <div className="brand"><span className="brand-icon"><Code2 size={20} /></span><span>S3 Code</span>
           <button className="mobile-close icon-button" aria-label="Close sidebar" onClick={() => setSidebar(false)}><X size={19} /></button>
         </div>
-        <button className="new-chat" onClick={() => { select(project.id); if (!sidebar) composer.current?.focus() }}>
+        <button className="new-chat" onClick={() => { void select(project.id); if (!sidebar) composer.current?.focus() }}>
           <Plus size={17} /> New chat
         </button>
         <SidebarMenus onAction={setSidebarAction}>
@@ -178,11 +202,11 @@ function Workspace() {
               <button className="section-toggle" aria-expanded={projectsExpanded} onClick={() => setProjectsExpanded(!projectsExpanded)}>
                 {projectsExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Projects
               </button>
-              <ProjectDialog onAdd={addProject} />
+              <ProjectDialog onAdd={addProject} disabled={!ready} />
             </div>
             {projectsExpanded && <nav aria-label="Projects">
               {data.projects.map((item) => (
-                <SidebarRow kind="project" id={item.id} active={item.id === project.id} key={item.id} onClick={() => select(item.id)}>
+                <SidebarRow kind="project" id={item.id} active={item.id === project.id} key={item.id} search={{ project: item.id }} onSelect={resetComposer}>
                   <Folder size={16} /> <span>{item.name}</span>
                 </SidebarRow>
               ))}
@@ -190,7 +214,7 @@ function Workspace() {
             <div className="section-heading chats-heading">Chats</div>
             <nav aria-label="Chats">
               {data.chats.filter((item) => item.project === project.id).map((item) => (
-                <SidebarRow kind="chat" id={item.id} active={item.id === chat?.id} key={item.id} onClick={() => select(item.project, item.id)}>
+                <SidebarRow kind="chat" id={item.id} active={item.id === chat?.id} key={item.id} search={{ project: item.project, chat: item.id }} onSelect={resetComposer}>
                   <MessageSquare size={15} /> <span>{item.title}</span>
                 </SidebarRow>
               ))}
@@ -236,7 +260,12 @@ function Workspace() {
                     <div className="message-content">{message.role === 'assistant' ? <Markdown>{message.content}</Markdown> : message.content}</div>
                   </article>
                 ))}
-                {running === chat.id && chat.messages.at(-1)?.role === 'user' && <p className="reply-state" role="status">Thinking…</p>}
+                {running === chat.id && chat.messages.at(-1)?.role === 'user' && (reply ? (
+                  <article className="message assistant" aria-label="Assistant">
+                    <span className="assistant-icon"><Code2 size={17} /></span>
+                    <div className="message-content"><Markdown>{reply}</Markdown></div>
+                  </article>
+                ) : <p className="reply-state" role="status">Thinking…</p>)}
                 {error?.id === chat.id && <p className="error" role="alert">{error.text}</p>}
               </div>
             </div>
@@ -257,7 +286,7 @@ function Workspace() {
                     <select className="provider-select" aria-label="Chat provider" value={provider}
                       onChange={(event) => {
                         const selected = event.target.value as Provider
-                        setData((value) => project.provider
+                        void update((value) => project.provider
                           ? { ...value, projects: value.projects.map((item) => item.id === project.id ? { ...item, provider: selected } : item) }
                           : { ...value, provider: selected })
                       }}>
@@ -269,13 +298,12 @@ function Workspace() {
                 {running === chat?.id && running ? (
                   <button className="send" type="button" aria-label="Stop reply" onClick={() => request.current?.abort()}><Square size={15} fill="currentColor" /></button>
                 ) : (
-                  <button className="send" type="submit" aria-label="Send message" disabled={!draft.trim() || !!running}><ArrowUp size={20} /></button>
+                  <button className="send" type="submit" aria-label="Send message" disabled={!ready || !draft.trim() || !!running}><ArrowUp size={20} /></button>
                 )}
               </div>
             </form>
-            {(storageState === 'failed' || storageWriteFailed) && <p className="error" role="status">{storageState === 'failed'
-              ? 'Saved workspace could not be loaded. Its data is preserved, and changes in this session will not be saved.'
-              : 'Browser storage is unavailable. Changes may be lost after a reload.'}</p>}
+            {failed && <p className="error" role="alert">Saved workspace could not be loaded. <button type="button" onClick={retry}>Retry</button></p>}
+            {writeFailed && <p className="error" role="alert">The workspace change could not be saved.</p>}
             {!chat && <div className="suggestions" aria-label="Prompt suggestions">
               {suggestions.map(({ icon: Icon, title, text }) => (
                 <button key={title} onClick={() => { setDraft(text); composer.current?.focus() }}>
@@ -290,27 +318,31 @@ function Workspace() {
   )
 }
 
-function ProjectDialog({ onAdd }: { onAdd: (name: string) => void }) {
+function ProjectDialog({ onAdd, disabled }: { onAdd: (name: string) => Promise<boolean>; disabled: boolean }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
+  const [adding, setAdding] = useState(false)
   return (
     <Dialog.Root open={open} onOpenChange={({ open }) => { setOpen(open); if (!open) setName('') }}>
-      <Dialog.Trigger className="icon-button add-project" aria-label="Add project"><Plus size={16} /></Dialog.Trigger>
+      <Dialog.Trigger className="icon-button add-project" aria-label="Add project" disabled={disabled}><Plus size={16} /></Dialog.Trigger>
       <Portal>
         <Dialog.Backdrop className="scrim" />
         <Dialog.Positioner className="project-position">
           <Dialog.Content className="project-dialog">
             <Dialog.Title>New project</Dialog.Title>
-            <form onSubmit={(event) => {
+            <form onSubmit={async (event) => {
               event.preventDefault()
-              if (!name.trim()) return
-              onAdd(name.trim())
-              setName('')
-              setOpen(false)
+              if (!name.trim() || adding) return
+              setAdding(true)
+              if (await onAdd(name.trim())) {
+                setName('')
+                setOpen(false)
+              }
+              setAdding(false)
             }}>
               <label htmlFor="project-name">Project name</label>
               <input id="project-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required />
-              <div className="dialog-actions"><Dialog.CloseTrigger>Cancel</Dialog.CloseTrigger><button type="submit" disabled={!name.trim()}>Create project</button></div>
+              <div className="dialog-actions"><Dialog.CloseTrigger>Cancel</Dialog.CloseTrigger><button type="submit" disabled={adding || !name.trim()}>Create project</button></div>
             </form>
           </Dialog.Content>
         </Dialog.Positioner>

@@ -59,3 +59,63 @@ it('serializes simultaneous initialization against the same database', async () 
     await Promise.all([first.close(), second.close()])
   }
 })
+
+it('commits project deletion and chat reassignment together across open workspaces', async () => {
+  const idbFactory = new IDBFactory()
+  const first = await openWorkspaceCollections({ idbFactory, readLegacy: () => legacy })
+  const second = await openWorkspaceCollections({ idbFactory })
+  try {
+    await first.update((data) => ({ ...data, projects: [...data.projects, { id: 'destination', name: 'Other' }] }))
+    await second.update((data) => ({
+      ...data,
+      projects: data.projects.filter((project) => project.id !== 'workspace'),
+      chats: data.chats.map((chat) => ({ ...chat, project: 'destination' })),
+      projectId: 'destination',
+    }))
+    const rows = await first.records.utils.exportData()
+    expect(rows).not.toContainEqual(expect.objectContaining({ kind: 'project', value: expect.objectContaining({ id: 'workspace' }) }))
+    expect(rows).toContainEqual(expect.objectContaining({ kind: 'chat', value: expect.objectContaining({ project: 'destination' }) }))
+  } finally {
+    await Promise.all([first.close(), second.close()])
+  }
+})
+
+it('rolls back optimistic changes when persistence rejects', async () => {
+  const workspace = await openWorkspaceCollections({ idbFactory: new IDBFactory(), readLegacy: () => legacy })
+  const persist = vi.spyOn(workspace.records.utils, 'acceptMutations')
+    .mockRejectedValueOnce(new Error('simulated quota failure'))
+  const rename = () => workspace.update((data) => ({
+    ...data, projects: data.projects.map((project) => ({ ...project, name: 'Renamed' })),
+  }))
+  try {
+    await expect(rename()).rejects.toThrow('simulated quota failure')
+    expect(workspace.records.get('project:workspace')).toMatchObject({ value: { name: 'First project' } })
+    await rename()
+    expect(workspace.records.get('project:workspace')).toMatchObject({ value: { name: 'Renamed' } })
+  } finally {
+    persist.mockRestore()
+    await workspace.close()
+  }
+})
+
+it('rejects a concurrent chat move to a project that was deleted first', async () => {
+  const idbFactory = new IDBFactory()
+  const first = await openWorkspaceCollections({ idbFactory, readLegacy: () => legacy })
+  const second = await openWorkspaceCollections({ idbFactory })
+  try {
+    await first.update((data) => ({ ...data, projects: [...data.projects, { id: 'destination', name: 'Other' }] }))
+    const removal = first.update((data) => ({
+      ...data, projects: data.projects.filter((project) => project.id !== 'destination'),
+    }))
+    const move = second.update((data) => ({
+      ...data, chats: data.chats.map((chat) => ({ ...chat, project: 'destination' })),
+    }))
+    const [removed, moved] = await Promise.allSettled([removal, move])
+    expect(removed.status).toBe('fulfilled')
+    expect(moved.status).toBe('rejected')
+    const rows = await first.records.utils.exportData()
+    expect(rows).toContainEqual(expect.objectContaining({ kind: 'chat', value: expect.objectContaining({ project: 'workspace' }) }))
+  } finally {
+    await Promise.all([first.close(), second.close()])
+  }
+})

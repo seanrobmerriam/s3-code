@@ -52,7 +52,7 @@ button svg { flex: none; }
 .add-project { padding: 4px; border-radius: 4px; }
 .add-project:hover { background: var(--surface-raised); color: var(--text-strong); }
 .chats-heading { margin-top: 20px; }
-.side-row { display: flex; width: 100%; align-items: center; gap: 9px; border: 0; border-radius: 7px; text-align: left; padding: 9px 10px; background: transparent; color: var(--text-soft); font-size: 13px; margin: 2px 0; }
+.side-row { text-decoration: none; display: flex; width: 100%; align-items: center; gap: 9px; border: 0; border-radius: 7px; text-align: left; padding: 9px 10px; background: transparent; color: var(--text-soft); font-size: 13px; margin: 2px 0; }
 .side-row span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .side-row:hover, .side-row[data-active="true"] { background: var(--surface-raised); color: var(--text-strong); }
 .side-row[data-active="true"] svg { color: var(--accent); }

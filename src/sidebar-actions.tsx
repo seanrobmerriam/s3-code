@@ -1,10 +1,11 @@
 import { Dialog } from '@ark-ui/react/dialog'
 import { Menu } from '@ark-ui/react/menu'
+import { Link } from '@tanstack/react-router'
 import { Portal } from '@ark-ui/react/portal'
 import { FolderPlus, Pencil, Settings, Trash2 } from 'lucide-react'
 import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { Provider } from './contracts/chat'
-import type { Project } from './contracts/workspace'
+import type { Project, WorkspaceSearch } from './contracts/workspace'
 
 type Target = { id: string; kind: 'project' | 'chat' }
 export type SidebarAction = 'settings' | 'move' | 'rename' | 'delete'
@@ -42,7 +43,7 @@ export function SidebarMenus({ children, onAction }: {
   )
 }
 
-function openKeyboardMenu(event: KeyboardEvent<HTMLButtonElement>) {
+function openKeyboardMenu(event: KeyboardEvent<HTMLAnchorElement>) {
   if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
   event.preventDefault()
   const { left, bottom } = event.currentTarget.getBoundingClientRect()
@@ -51,17 +52,22 @@ function openKeyboardMenu(event: KeyboardEvent<HTMLButtonElement>) {
   }))
 }
 
-export function SidebarRow({ id, kind, active, onClick, children }: Target & {
+export function SidebarRow({ id, kind, active, search, onSelect, children }: Target & {
   active: boolean
-  onClick: () => void
+  search: WorkspaceSearch
+  onSelect: () => void
   children: ReactNode
 }) {
   return (
     <Menu.ContextTrigger asChild value={`${kind}:${id}`}>
-      <button type="button" className="side-row" data-active={active}
-        aria-current={active ? 'true' : undefined} onClick={onClick} onKeyDown={openKeyboardMenu}>
+      <Link to="/" search={search} className="side-row" data-active={active}
+        activeOptions={{ exact: true, includeSearch: true, explicitUndefined: true }}
+        aria-current={active ? 'true' : undefined} onKeyDown={openKeyboardMenu}
+        onClick={(event) => {
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) onSelect()
+        }}>
         {children}
-      </button>
+      </Link>
     </Menu.ContextTrigger>
   )
 }
