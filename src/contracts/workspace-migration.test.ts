@@ -44,3 +44,18 @@ it('allows a retry after corrupted legacy data without committing a migration ma
     await workspace.close()
   }
 })
+
+it('serializes simultaneous initialization against the same database', async () => {
+  const idbFactory = new IDBFactory()
+  const readLegacy = vi.fn(() => legacy)
+  const [first, second] = await Promise.all([
+    openWorkspaceCollections({ idbFactory, readLegacy }),
+    openWorkspaceCollections({ idbFactory, readLegacy }),
+  ])
+  try {
+    expect(readLegacy).toHaveBeenCalledTimes(1)
+    expect(first.records.get('chat:old-chat')).toEqual(second.records.get('chat:old-chat'))
+  } finally {
+    await Promise.all([first.close(), second.close()])
+  }
+})

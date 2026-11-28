@@ -9,19 +9,15 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import Markdown from 'react-markdown'
 import { streamReply } from '../chat-client'
 import type { Provider } from '../contracts/chat'
-import { readWorkspaceSnapshot, type Chat, type WorkspaceSnapshot } from '../contracts/workspace'
+import { readWorkspaceSnapshot, type Chat } from '../contracts/workspace'
 import { CodexAccount } from '../codex-account'
 import { FilesDrawer } from '../files-drawer'
 import { SidebarActionDialog, SidebarMenus, SidebarRow, type SidebarSelection, type SidebarValues } from '../sidebar-actions'
 import { TerminalDrawer } from '../terminal-drawer'
+import { initialWorkspace, legacyWorkspaceKey } from '../workspace.migration'
 
 export const Route = createFileRoute('/')({ component: Workspace })
 
-const initialData: WorkspaceSnapshot = {
-  projects: [{ id: 'workspace', name: 's3-code' }], chats: [],
-  projectId: 'workspace', chatId: '',
-}
-const storageKey = 's3-code/workspace/v1'
 const suggestions = [
   { icon: FileSearch, title: 'Understand a codebase', text: 'Help me understand this codebase. I’ll share its structure and entry points.' },
   { icon: Braces, title: 'Write a function', text: 'Help me write a function. I’ll describe its inputs and expected output.' },
@@ -29,7 +25,7 @@ const suggestions = [
 ]
 
 function Workspace() {
-  const [data, setData] = useState(initialData)
+  const [data, setData] = useState(initialWorkspace)
   const [storageState, setStorageState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [terminalOpen, setTerminalOpen] = useState(false)
   const [terminalSegments, setTerminalSegments] = useState<string[]>([])
@@ -51,7 +47,7 @@ function Workspace() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(storageKey)
+      const saved = localStorage.getItem(legacyWorkspaceKey)
       if (saved !== null) setData(readWorkspaceSnapshot(saved))
       setStorageState('ready')
     } catch { setStorageState('failed') }
@@ -61,7 +57,7 @@ function Workspace() {
   useEffect(() => {
     if (storageState === 'ready') {
       try {
-        localStorage.setItem(storageKey, JSON.stringify(data))
+        localStorage.setItem(legacyWorkspaceKey, JSON.stringify(data))
         setStorageWriteFailed(false)
       } catch { setStorageWriteFailed(true) }
     }
