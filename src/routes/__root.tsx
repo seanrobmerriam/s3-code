@@ -1,11 +1,13 @@
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router'
 import type { QueryClient } from '@tanstack/react-query'
+import { workspaceCapabilitiesQuery } from '../workspace.queries'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/figtree/wght-italic.css'
 import '@wterm/react/css'
 import '../styles.css'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  loader: ({ context }) => context.queryClient.ensureQueryData(workspaceCapabilitiesQuery).then(() => undefined),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },

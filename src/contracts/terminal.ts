@@ -12,3 +12,19 @@ export const terminalCommandSchema = z.discriminatedUnion('action', [
 ])
 
 export type TerminalCommand = z.input<typeof terminalCommandSchema>
+
+const terminalStartSchema = z.object({
+  id: z.uuid(),
+  cwd: z.string().min(1),
+})
+
+export function readTerminalStart(headers: Headers) {
+  try {
+    return terminalStartSchema.parse({
+      id: headers.get('X-Terminal-Session'),
+      cwd: decodeURIComponent(headers.get('X-Terminal-Cwd') ?? ''),
+    })
+  } catch {
+    throw new Error('The terminal returned invalid session metadata.')
+  }
+}

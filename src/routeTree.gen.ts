@@ -10,12 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as FilesRouteImport } from './routes/files'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ApiTerminalRouteImport } from './routes/api.terminal'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FilesRoute = FilesRouteImport.update({
+  id: '/files',
+  path: '/files',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -31,30 +37,34 @@ const ApiTerminalRoute = ApiTerminalRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/files': typeof FilesRoute
   '/api/chat': typeof ApiChatRoute
   '/api/terminal': typeof ApiTerminalRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/files': typeof FilesRoute
   '/api/chat': typeof ApiChatRoute
   '/api/terminal': typeof ApiTerminalRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/files': typeof FilesRoute
   '/api/chat': typeof ApiChatRoute
   '/api/terminal': typeof ApiTerminalRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/chat' | '/api/terminal'
+  fullPaths: '/' | '/files' | '/api/chat' | '/api/terminal'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/chat' | '/api/terminal'
-  id: '__root__' | '/' | '/api/chat' | '/api/terminal'
+  to: '/' | '/files' | '/api/chat' | '/api/terminal'
+  id: '__root__' | '/' | '/files' | '/api/chat' | '/api/terminal'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  FilesRoute: typeof FilesRoute
   ApiChatRoute: typeof ApiChatRoute
   ApiTerminalRoute: typeof ApiTerminalRoute
 }
@@ -66,6 +76,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/files': {
+      id: '/files'
+      path: '/files'
+      fullPath: '/files'
+      preLoaderRoute: typeof FilesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/chat': {
@@ -87,6 +104,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  FilesRoute: FilesRoute,
   ApiChatRoute: ApiChatRoute,
   ApiTerminalRoute: ApiTerminalRoute,
 }

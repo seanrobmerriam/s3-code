@@ -4,7 +4,10 @@ import { Drawer } from '@ark-ui/react/drawer'
 import { Menu } from '@ark-ui/react/menu'
 import { Portal } from '@ark-ui/react/portal'
 import { TreeView } from '@ark-ui/react/tree-view'
-import { ChevronRight, File, FileCode2, Folder, FolderOpen, Link, Pencil, Terminal, Trash2, X } from 'lucide-react'
+import {
+  IconChevronRight, IconFile, IconFileCode, IconFolder, IconFolderOpen, IconLink,
+  IconPencil, IconTerminal2, IconTrash, IconX,
+} from '@tabler/icons-react'
 import { lazy, Suspense, useEffect, useState, type KeyboardEvent } from 'react'
 
 import type { DirectoryEntry } from '../contracts/files'
@@ -45,7 +48,10 @@ async function readDirectory(queryClient: QueryClient, segments: string[]) {
   return { name, children }
 }
 
-export function FilesDrawer({ onOpenTerminal }: { onOpenTerminal: (segments: string[]) => void }) {
+export function FilesDrawer({ onOpenTerminal, onProtectedChange }: {
+  onOpenTerminal: (segments: string[]) => void
+  onProtectedChange: (protectedFile: boolean) => void
+}) {
   const [open, setOpen] = useState(false)
   const [editorFile, setEditorFile] = useState<FileNode>()
   const [nextEntry, setNextEntry] = useState<FileNode>()
@@ -71,14 +77,14 @@ export function FilesDrawer({ onOpenTerminal }: { onOpenTerminal: (segments: str
           setNextEntry(undefined)
         }}
       >
-        <Drawer.Trigger className="terminal-trigger"><Folder size={16} /> Files</Drawer.Trigger>
+        <Drawer.Trigger className="terminal-trigger"><IconFolder size={16} /> Files</Drawer.Trigger>
         <Portal>
           <Drawer.Backdrop className="scrim" />
           <Drawer.Positioner className="files-position">
             <Drawer.Content className="files-drawer">
               <header className="files-header">
-                <Drawer.Title><FolderOpen size={18} /> Files</Drawer.Title>
-                <Drawer.CloseTrigger className="icon-button files-close" aria-label="Close files"><X size={19} /></Drawer.CloseTrigger>
+                <Drawer.Title><IconFolderOpen size={18} /> Files</Drawer.Title>
+                <Drawer.CloseTrigger className="icon-button files-close" aria-label="Close files"><IconX size={19} /></Drawer.CloseTrigger>
               </header>
               <FileTree onOpenFile={openFile} protectedPath={protectedFile ? editorFile?.segments : undefined}
                 onOpenFolder={(node) => { setNextEntry(node); setOpen(false) }}
@@ -100,6 +106,7 @@ export function FilesDrawer({ onOpenTerminal }: { onOpenTerminal: (segments: str
             onClose={() => { setEditorFile(undefined); setSwitchBlocked(false) }}
             onProtectedChange={(value) => {
               setProtectedFile(value)
+              onProtectedChange(value)
               if (!value) setSwitchBlocked(false)
             }}
           />
@@ -214,12 +221,12 @@ function FileTree({ onOpenFile, onOpenFolder, onFileChanged, protectedPath }: {
             <Menu.Positioner className="file-menu-position">
               <Menu.Content className="file-menu" aria-label="File actions">
                 <Menu.Item value="open">
-                  {folderSelected ? <><Terminal size={15} />Open in Terminal</> : <><FileCode2 size={15} />Open in editor</>}
+                  {folderSelected ? <><IconTerminal2 size={15} />Open in Terminal</> : <><IconFileCode size={15} />Open in editor</>}
                 </Menu.Item>
-                <Menu.Item value="reveal"><FolderOpen size={15} />Open in File Explorer</Menu.Item>
-                <Menu.Item value="rename"><Pencil size={15} />Rename</Menu.Item>
+                <Menu.Item value="reveal"><IconFolderOpen size={15} />Open in File Explorer</Menu.Item>
+                <Menu.Item value="rename"><IconPencil size={15} />Rename</Menu.Item>
                 <Menu.Separator />
-                <Menu.Item value="delete" className="file-menu-delete"><Trash2 size={15} />Delete</Menu.Item>
+                <Menu.Item value="delete" className="file-menu-delete"><IconTrash size={15} />Delete</Menu.Item>
               </Menu.Content>
             </Menu.Positioner>
           </Menu.Root>
@@ -239,8 +246,8 @@ function FileTreeNode({ node, indexPath, onOpenFile }: { node: FileNode; indexPa
           <Menu.ContextTrigger asChild value={node.id}>
             <div role="presentation">
               <TreeView.BranchControl className="file-row file-folder" title={node.name} onKeyDown={openKeyboardMenu}>
-                <TreeView.BranchIndicator className="file-chevron"><ChevronRight size={14} /></TreeView.BranchIndicator>
-                <Folder size={16} aria-hidden="true" />
+                <TreeView.BranchIndicator className="file-chevron"><IconChevronRight size={14} /></TreeView.BranchIndicator>
+                <IconFolder size={16} aria-hidden="true" />
                 <TreeView.BranchText>{node.name}</TreeView.BranchText>
               </TreeView.BranchControl>
             </div>
@@ -252,7 +259,7 @@ function FileTreeNode({ node, indexPath, onOpenFile }: { node: FileNode; indexPa
         </TreeView.Branch>
       ) : node.kind === 'link' ? (
         <TreeView.Item className="file-row file-leaf" title={node.name}>
-          <Link size={15} aria-hidden="true" />
+          <IconLink size={15} aria-hidden="true" />
           <TreeView.ItemText>{node.name}</TreeView.ItemText>
         </TreeView.Item>
       ) : (
@@ -269,7 +276,7 @@ function FileTreeNode({ node, indexPath, onOpenFile }: { node: FileNode; indexPa
                 }
               }}
             >
-              <File size={15} aria-hidden="true" />
+              <IconFile size={15} aria-hidden="true" />
               <TreeView.ItemText>{node.name}</TreeView.ItemText>
             </TreeView.Item>
           </div>

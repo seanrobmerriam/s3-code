@@ -1,9 +1,9 @@
 import { Dialog } from '@ark-ui/react/dialog'
 import { Portal } from '@ark-ui/react/portal'
 import { Terminal, useTerminal, type TerminalCore } from '@wterm/react'
-import { ChevronDown, Folder, Terminal as TerminalIcon } from 'lucide-react'
+import { IconChevronDown, IconFolder, IconTerminal2 } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
-import type { TerminalCommand } from '../contracts/terminal'
+import { readTerminalStart, type TerminalCommand } from '../contracts/terminal'
 
 function terminalRequest(body: TerminalCommand, signal: AbortSignal) {
   return fetch('/api/terminal', {
@@ -19,7 +19,7 @@ export function TerminalDrawer({ open, segments, onOpenChange }: {
 }) {
   return (
     <Dialog.Root lazyMount unmountOnExit open={open} onOpenChange={({ open }) => onOpenChange(open)}>
-      <Dialog.Trigger className="terminal-trigger"><TerminalIcon size={16} /> Terminal</Dialog.Trigger>
+      <Dialog.Trigger className="terminal-trigger"><IconTerminal2 size={16} /> Terminal</Dialog.Trigger>
       <Portal>
         <Dialog.Backdrop className="scrim" />
         <Dialog.Positioner className="drawer-position">
@@ -77,8 +77,15 @@ function Shell({ segments }: { segments: string[] }) {
     try {
       const response = await terminalRequest({ action: 'start', cols, rows, segments }, signal)
       if (!response.ok || !response.body) throw new Error(await response.text())
-      session.current = response.headers.get('X-Terminal-Session') ?? ''
-      setCwd(decodeURIComponent(response.headers.get('X-Terminal-Cwd') ?? ''))
+      let metadata
+      try {
+        metadata = readTerminalStart(response.headers)
+      } catch (error) {
+        void response.body.cancel().catch(() => {})
+        throw error
+      }
+      session.current = metadata.id
+      setCwd(metadata.cwd)
       setStatus('')
       send({ action: 'resize', ...size.current })
       const reader = response.body.getReader()
@@ -89,6 +96,7 @@ function Shell({ segments }: { segments: string[] }) {
           write(value)
         }
       } finally {
+        await reader.cancel().catch(() => {})
         reader.releaseLock()
       }
       if (!signal.aborted) setStatus('Shell exited. Reopen Terminal to start a new session.')
@@ -102,9 +110,9 @@ function Shell({ segments }: { segments: string[] }) {
   return (
     <>
       <header className="drawer-header">
-        <Dialog.Title><TerminalIcon size={17} /> Terminal</Dialog.Title>
-        {cwd && <span className="cwd" title={cwd}><Folder size={14} />{cwd}</span>}
-        <Dialog.CloseTrigger className="drawer-close" aria-label="Close terminal"><ChevronDown size={20} /></Dialog.CloseTrigger>
+        <Dialog.Title><IconTerminal2 size={17} /> Terminal</Dialog.Title>
+        {cwd && <span className="cwd" title={cwd}><IconFolder size={14} />{cwd}</span>}
+        <Dialog.CloseTrigger className="drawer-close" aria-label="Close terminal"><IconChevronDown size={20} /></Dialog.CloseTrigger>
       </header>
       {status && <div className="terminal-status" role="status">{status}</div>}
       <div className="terminal-body">

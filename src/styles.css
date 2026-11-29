@@ -298,3 +298,21 @@ h1 { margin: 19px 0 6px; font-size: clamp(29px, 4.3vw, 46px); font-weight: 700; 
 .sidebar-action-field { margin-top: 14px; }
 .sidebar-action-dialog select { width: 100%; background: var(--background); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px; }
 .sidebar-action-dialog [data-part="description"] { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+
+.files-details-link { text-decoration: none; }
+.files-page { width: min(100% - 32px, 980px); margin: 32px auto; }
+.files-page a { color: var(--link); }
+.files-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.files-page-heading h1 { margin: 8px 0 0; }
+.files-page-controls { display: flex; gap: 12px; flex-wrap: wrap; }
+.files-page-controls label { display: grid; gap: 5px; color: var(--text-soft); font-size: 13px; }
+.files-page-controls :is(input, select) { padding: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+.files-page-path { margin: 20px 0 12px; overflow-wrap: anywhere; }
+.files-details-table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+.files-details-table :is(th, td) { padding: 10px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.files-details-table :is(th, td):last-child { width: min(30%, 140px); }
+.files-details-table th { background: var(--surface); }
+.files-details-table tr[data-selected="true"] { background: var(--surface-raised); }
+.files-details-table td button { padding: 0; border: 0; color: var(--link); background: transparent; text-align: left; text-decoration: underline; }
+.files-leave-warning { position: fixed; z-index: 10000; bottom: 16px; right: 16px; max-width: calc(100vw - 32px); padding: 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); }
+.files-leave-warning button { margin-left: 8px; }

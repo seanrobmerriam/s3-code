@@ -4,7 +4,7 @@ import { useForm } from '@tanstack/react-form'
 import { useSelector } from '@tanstack/react-store'
 import { Link } from '@tanstack/react-router'
 import { Portal } from '@ark-ui/react/portal'
-import { FolderPlus, Pencil, Settings, Trash2 } from 'lucide-react'
+import { IconFolderPlus, IconPencil, IconSettings, IconTrash } from '@tabler/icons-react'
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Provider } from '../contracts/chat'
 import { workspaceNameSchema, type Project, type WorkspaceSearch } from '../contracts/workspace'
@@ -34,11 +34,11 @@ export function SidebarMenus({ children, onAction }: {
         <Menu.Positioner className="sidebar-menu-position">
           <Menu.Content className="file-menu">
             {isProject
-              ? <Menu.Item value="settings"><Settings size={15} />Settings</Menu.Item>
-              : <Menu.Item value="move"><FolderPlus size={15} />Add to Project</Menu.Item>}
-            <Menu.Item value="rename"><Pencil size={15} />Rename</Menu.Item>
+              ? <Menu.Item value="settings"><IconSettings size={15} />Settings</Menu.Item>
+              : <Menu.Item value="move"><IconFolderPlus size={15} />Add to Project</Menu.Item>}
+            <Menu.Item value="rename"><IconPencil size={15} />Rename</Menu.Item>
             <Menu.Separator />
-            <Menu.Item value="delete" className="file-menu-delete"><Trash2 size={15} />Delete</Menu.Item>
+            <Menu.Item value="delete" className="file-menu-delete"><IconTrash size={15} />Delete</Menu.Item>
           </Menu.Content>
         </Menu.Positioner>
       </Portal>

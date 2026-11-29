@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { workspaceSearchSchema } from './workspace'
 
 export const pathSegmentSchema = z.string().min(1)
   .refine((part) => part !== '.' && part !== '..' && !part.includes('/') && !part.includes('\0'),
@@ -49,3 +50,11 @@ export type DirectoryEntry = z.infer<typeof directoryEntrySchema>
 export type FileCommand = z.input<typeof fileCommandSchema>
 
 export type SaveFileRequest = z.input<typeof saveFileRequestSchema>
+
+
+export const fileSortSchema = z.enum(['name-asc', 'name-desc', 'kind-asc', 'kind-desc'])
+export const filesSearchSchema = workspaceSearchSchema.extend({
+  dir: pathSegmentsSchema.default([]).catch([]),
+  filter: z.string().max(255).default('').catch(''),
+  sort: fileSortSchema.default('name-asc').catch('name-asc'),
+})

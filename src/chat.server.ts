@@ -1,3 +1,4 @@
+import { chatStreamResponse, normalizeEndpointReply } from './chat-stream.server'
 import { chatRequestSchema } from './contracts/chat'
 import { streamCodexReply } from './codex.server'
 import { isLocalRequest } from './local.server'
@@ -27,7 +28,7 @@ export async function handleChat(request: Request) {
     if (!response.ok || !response.body) {
       return new Response(`The model endpoint returned HTTP ${response.status}. Check AI_MODEL and your provider settings.`, { status: 502 })
     }
-    return new Response(response.body, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' } })
+    return chatStreamResponse(normalizeEndpointReply(response.body))
   } catch {
     return new Response('Could not connect to the model. Start Ollama or configure AI_BASE_URL and AI_MODEL.', { status: 502 })
   }

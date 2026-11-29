@@ -2,7 +2,7 @@ import { Dialog } from '@ark-ui/react/dialog'
 import { Portal } from '@ark-ui/react/portal'
 import { useForm } from '@tanstack/react-form'
 import { useSelector } from '@tanstack/react-store'
-import { Plus } from 'lucide-react'
+import { IconPlus } from '@tabler/icons-react'
 import { useId, useState } from 'react'
 import { workspaceNameSchema } from '../contracts/workspace'
 import { FieldError } from './ui/field-error'
@@ -30,7 +30,7 @@ export function ProjectDialog({ onAdd, disabled }: {
       setOpen(nextOpen)
       if (!nextOpen) form.reset()
     }}>
-      <Dialog.Trigger className="icon-button add-project" aria-label="Add project" disabled={disabled}><Plus size={16} /></Dialog.Trigger>
+      <Dialog.Trigger className="icon-button add-project" aria-label="Add project" disabled={disabled}><IconPlus size={16} /></Dialog.Trigger>
       <Portal>
         <Dialog.Backdrop className="scrim" />
         <Dialog.Positioner className="project-position">

@@ -1,9 +1,11 @@
-import { getRouteApi } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link, getRouteApi, useBlocker } from '@tanstack/react-router'
 import { useCreateStore, useSelector } from '@tanstack/react-store'
 import {
-  ArrowRight, ArrowUp, Braces, ChevronDown, ChevronRight, Code2, FileSearch, Folder,
-  GitBranch, Menu, MessageSquare, Plus, Square, X,
-} from 'lucide-react'
+  IconArrowRight, IconArrowUp, IconBraces, IconChevronDown, IconChevronRight, IconCode,
+  IconFileSearch, IconFolder, IconGitBranch, IconMenu2, IconMessage, IconPlus,
+  IconSquareFilled, IconX,
+} from '@tabler/icons-react'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import { streamReply } from '../chat-client'
@@ -13,6 +15,7 @@ import { CodexAccount } from './codex-account'
 import { FilesDrawer } from './files-drawer'
 import { SidebarActionDialog, SidebarMenus, SidebarRow, type SidebarSelection, type SidebarValues } from './sidebar-actions'
 import { TerminalDrawer } from './terminal-drawer'
+import { workspaceCapabilitiesQuery } from '../workspace.queries'
 import { useWorkspace } from '../use-workspace'
 
 import { ProjectDialog } from './project-dialog'
@@ -20,9 +23,9 @@ import { ProjectDialog } from './project-dialog'
 const route = getRouteApi('/')
 
 const suggestions = [
-  { icon: FileSearch, title: 'Understand a codebase', text: 'Help me understand this codebase. I’ll share its structure and entry points.' },
-  { icon: Braces, title: 'Write a function', text: 'Help me write a function. I’ll describe its inputs and expected output.' },
-  { icon: GitBranch, title: 'Review a change', text: 'Help me review a change. I’ll paste the diff and explain the intended behavior.' },
+  { icon: IconFileSearch, title: 'Understand a codebase', text: 'Help me understand this codebase. I’ll share its structure and entry points.' },
+  { icon: IconBraces, title: 'Write a function', text: 'Help me write a function. I’ll describe its inputs and expected output.' },
+  { icon: IconGitBranch, title: 'Review a change', text: 'Help me review a change. I’ll paste the diff and explain the intended behavior.' },
 ]
 
 export function Workspace() {
@@ -38,11 +41,18 @@ export function Workspace() {
   const reply = useSelector(ui, (state) => state.reply?.text ?? '')
   const [projectsExpanded, setProjectsExpanded] = useState(true)
   const [draft, setDraft] = useState('')
+  const [protectedFile, setProtectedFile] = useState(false)
+  useBlocker({
+    shouldBlockFn: ({ next }) => protectedFile && next.routeId !== '/'
+      && !window.confirm('Leave the workspace and discard unsaved file edits?'),
+    enableBeforeUnload: protectedFile,
+  })
   const [error, setError] = useState<{ id: string; text: string }>()
   const [sidebarAction, setSidebarAction] = useState<SidebarSelection>()
   const request = useRef<AbortController | null>(null)
   const composer = useRef<HTMLTextAreaElement>(null)
   const log = useRef<HTMLDivElement>(null)
+  const { data: capabilities } = useQuery(workspaceCapabilitiesQuery)
   const search = route.useSearch()
   const navigate = route.useNavigate()
   const selection = resolveWorkspaceSelection(data, search)
@@ -203,24 +213,24 @@ export function Workspace() {
     <div className="app">
       {sidebar && <button className="mobile-scrim" aria-label="Close sidebar" onClick={() => setSidebar(false)} />}
       <aside className={sidebar ? 'sidebar sidebar-open' : 'sidebar'} aria-label="Workspace sidebar">
-        <div className="brand"><span className="brand-icon"><Code2 size={20} /></span><span>S3 Code</span>
-          <button className="mobile-close icon-button" aria-label="Close sidebar" onClick={() => setSidebar(false)}><X size={19} /></button>
+        <div className="brand"><span className="brand-icon"><IconCode size={20} /></span><span>S3 Code</span>
+          <button className="mobile-close icon-button" aria-label="Close sidebar" onClick={() => setSidebar(false)}><IconX size={19} /></button>
         </div>
         <button className="new-chat" onClick={() => { void select(project.id); if (!sidebar) composer.current?.focus() }}>
-          <Plus size={17} /> New chat
+          <IconPlus size={17} /> New chat
         </button>
         <SidebarMenus onAction={setSidebarAction}>
           <div className="sidebar-scroll">
             <div className="section-heading">
               <button className="section-toggle" aria-expanded={projectsExpanded} onClick={() => setProjectsExpanded(!projectsExpanded)}>
-                {projectsExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />} Projects
+                {projectsExpanded ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />} Projects
               </button>
               <ProjectDialog onAdd={addProject} disabled={!ready} />
             </div>
             {projectsExpanded && <nav aria-label="Projects">
               {data.projects.map((item) => (
                 <SidebarRow kind="project" id={item.id} active={item.id === project.id} key={item.id} search={{ project: item.id }} onSelect={resetComposer}>
-                  <Folder size={16} /> <span>{item.name}</span>
+                  <IconFolder size={16} /> <span>{item.name}</span>
                 </SidebarRow>
               ))}
             </nav>}
@@ -228,7 +238,7 @@ export function Workspace() {
             <nav aria-label="Chats">
               {data.chats.filter((item) => item.project === project.id).map((item) => (
                 <SidebarRow kind="chat" id={item.id} active={item.id === chat?.id} key={item.id} search={{ project: item.project, chat: item.id }} onSelect={resetComposer}>
-                  <MessageSquare size={15} /> <span>{item.title}</span>
+                  <IconMessage size={15} /> <span>{item.title}</span>
                 </SidebarRow>
               ))}
               {!data.chats.some((item) => item.project === project.id) && <p className="sidebar-empty">No chats yet</p>}
@@ -248,12 +258,14 @@ export function Workspace() {
       <main className="main">
         <header className="topbar">
           <div className="breadcrumb">
-            <button className="mobile-menu icon-button" aria-label="Open sidebar" onClick={() => setSidebar(true)}><Menu size={20} /></button>
-            <Folder size={16} className="breadcrumb-folder" /><span>{project.name}</span>
-            <ChevronRight size={14} /><strong>{chat?.title ?? 'New chat'}</strong>
+            <button className="mobile-menu icon-button" aria-label="Open sidebar" onClick={() => setSidebar(true)}><IconMenu2 size={20} /></button>
+            <IconFolder size={16} className="breadcrumb-folder" /><span>{project.name}</span>
+            <IconChevronRight size={14} /><strong>{chat?.title ?? 'New chat'}</strong>
           </div>
           <div className="topbar-actions">
-            <FilesDrawer onOpenTerminal={(segments) => setTerminal(true, segments)} />
+            {capabilities?.fileDetails && <Link className="terminal-trigger files-details-link" to="/files"
+              search={{ project: project.id, chat: chat?.id }}>File details</Link>}
+            <FilesDrawer onProtectedChange={setProtectedFile} onOpenTerminal={(segments) => setTerminal(true, segments)} />
             <TerminalDrawer open={terminal.open} segments={terminal.segments} onOpenChange={setTerminal} />
           </div>
         </header>
@@ -263,13 +275,13 @@ export function Workspace() {
               <div className="messages">
                 {chat.messages.map((message, index) => (
                   <article className={`message ${message.role}`} key={index} aria-label={message.role === 'user' ? 'You' : 'Assistant'}>
-                    {message.role === 'assistant' && <span className="assistant-icon"><Code2 size={17} /></span>}
+                    {message.role === 'assistant' && <span className="assistant-icon"><IconCode size={17} /></span>}
                     <div className="message-content">{message.role === 'assistant' ? <Markdown>{message.content}</Markdown> : message.content}</div>
                   </article>
                 ))}
                 {running === chat.id && chat.messages.at(-1)?.role === 'user' && (reply ? (
                   <article className="message assistant" aria-label="Assistant">
-                    <span className="assistant-icon"><Code2 size={17} /></span>
+                    <span className="assistant-icon"><IconCode size={17} /></span>
                     <div className="message-content"><Markdown>{reply}</Markdown></div>
                   </article>
                 ) : <p className="reply-state" role="status">Thinking…</p>)}
@@ -278,7 +290,7 @@ export function Workspace() {
             </div>
           ) : (
             <section className="welcome">
-              <div className="welcome-icon"><Code2 size={32} strokeWidth={1.75} /></div>
+              <div className="welcome-icon"><IconCode size={32} stroke={1.75} /></div>
               <h1>What are we building?</h1>
               <p>Ask a question, share a snippet, or work through a change.</p>
             </section>
@@ -297,15 +309,16 @@ export function Workspace() {
                           ? { ...value, projects: value.projects.map((item) => item.id === project.id ? { ...item, provider: selected } : item) }
                           : { ...value, provider: selected })
                       }}>
-                      <option value="endpoint">Model endpoint</option>
-                      <option value="codex">Codex</option>
+                      {capabilities?.providers.map((option) => (
+                        <option key={option} value={option}>{option === 'codex' ? 'Codex' : 'Model endpoint'}</option>
+                      ))}
                     </select>}
                   {provider === 'codex' && <CodexAccount />}
                 </div>
                 {running === chat?.id && running ? (
-                  <button className="send" type="button" aria-label="Stop reply" onClick={() => request.current?.abort()}><Square size={15} fill="currentColor" /></button>
+                  <button className="send" type="button" aria-label="Stop reply" onClick={() => request.current?.abort()}><IconSquareFilled size={15} /></button>
                 ) : (
-                  <button className="send" type="submit" aria-label="Send message" disabled={!ready || !draft.trim() || !!running}><ArrowUp size={20} /></button>
+                  <button className="send" type="submit" aria-label="Send message" disabled={!ready || !draft.trim() || !!running}><IconArrowUp size={20} /></button>
                 )}
               </div>
             </form>
@@ -314,7 +327,7 @@ export function Workspace() {
             {!chat && <div className="suggestions" aria-label="Prompt suggestions">
               {suggestions.map(({ icon: Icon, title, text }) => (
                 <button key={title} onClick={() => { setDraft(text); composer.current?.focus() }}>
-                  <Icon size={17} /><span>{title}</span><ArrowRight size={14} className="suggestion-arrow" />
+                  <Icon size={17} /><span>{title}</span><IconArrowRight size={14} className="suggestion-arrow" />
                 </button>
               ))}
             </div>}

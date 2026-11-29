@@ -44,3 +44,15 @@ it('returns a provider failure without exposing the adapter error', async () => 
     ok: false, code: 'provider_failure', message: 'Could not check Codex sign-in. Try again.',
   })
 })
+
+it('returns a terminal failure frame for an unsigned Codex session', async () => {
+  const { streamCodexReply } = await import('../codex.server')
+  request.mockResolvedValueOnce({}).mockResolvedValueOnce({ type: 'none' })
+  const response = streamCodexReply(new Request('http://127.0.0.1:3000/api/chat'), [
+    { role: 'user', content: 'Hello' },
+  ])
+  expect(response.headers.get('content-type')).toContain('application/x-ndjson')
+  expect(JSON.parse((await response.text()).trim())).toEqual({
+    type: 'failure', message: 'Select Sign in with ChatGPT before sending a Codex message.',
+  })
+})

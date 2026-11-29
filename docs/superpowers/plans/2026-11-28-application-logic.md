@@ -85,9 +85,9 @@ Update `src/routes/api.chat.ts`, `src/routes/api.terminal.ts`, `src/chat-client.
 
 ## 7. Adopt Tabler icons and refresh the README
 
-- [ ] Install and use [`@tabler/icons-react`](https://www.npmjs.com/package/@tabler/icons-react) in the TanStack Start web app. Replace Lucide imports with individually imported Tabler glyphs and preserve accessible labels on icon-only controls.
+- [x] Install and use [`@tabler/icons-react`](https://www.npmjs.com/package/@tabler/icons-react) in the TanStack Start web app. Replace Lucide imports with individually imported Tabler glyphs and preserve accessible labels on icon-only controls.
 - [ ] Install and use [`@tabler/icons-react-native`](https://www.npmjs.com/package/@tabler/icons-react-native) in a React Native target, with its required peers scoped to that target. The current repository ships a web app. Decide the native target scope before adding its build tooling, and verify both targets resolve their intended icon package.
-- [ ] Update `README.md` to reflect the shipped application logic and feature set. Cover setup, providers, filesystem and terminal behavior, browser data storage and migration, the TanStack feature map, and test, typecheck, build, and preview commands. Verify the documented steps against the shipped app.
+- [x] Update `README.md` to reflect the shipped application logic and feature set. Cover setup, providers, filesystem and terminal behavior, browser data storage and migration, the TanStack feature map, and test, typecheck, build, and preview commands. Verify the documented steps against the shipped app.
 
 ## Reference documentation
 

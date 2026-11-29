@@ -2,7 +2,8 @@ import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, PROTOCOL_VERSION, ndJsonStream, type ClientContext, type PromptResponse } from '@agentclientprotocol/sdk'
-import type { Message } from './contracts/chat'
+import { chatStreamResponse, encodeChatFrame } from './chat-stream.server'
+import type { ChatFrame, Message } from './contracts/chat'
 
 const require = createRequire(import.meta.url)
 let loginPending = false
@@ -88,22 +89,20 @@ export function streamCodexReply(request: Request, messages: Message[]) {
   promptPending = true
   const streamAbort = new AbortController()
   const signal = AbortSignal.any([request.signal, streamAbort.signal, AbortSignal.timeout(180000)])
-  const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      function emit(data: string) {
+      function emit(frame: ChatFrame) {
         if (signal.aborted) return
         if ((controller.desiredSize ?? 0) < -256) {
           streamAbort.abort()
           return
         }
-        controller.enqueue(encoder.encode(`data: ${data}\n\n`))
+        controller.enqueue(encodeChatFrame(frame))
       }
       try {
-        await withCodex(signal, async (agent) => {
+        const final = await withCodex<ChatFrame>(signal, async (agent) => {
           if (!await signedIn(agent)) {
-            emit(JSON.stringify({ error: { message: 'Select Sign in with ChatGPT before sending a Codex message.' } }))
-            return
+            return { type: 'failure', message: 'Select Sign in with ChatGPT before sending a Codex message.' } as const
           }
           const { sessionId } = await agent.request('session/new', { cwd: process.cwd(), mcpServers: [] })
           await agent.request('session/set_mode', { sessionId, modeId: 'read-only' })
@@ -113,24 +112,22 @@ export function streamCodexReply(request: Request, messages: Message[]) {
             { type: 'text' as const, text: messages[messages.length - 1].content },
           ]
           const result = await agent.request<PromptResponse>('session/prompt', { sessionId, prompt })
-          if (result.stopReason === 'refusal') {
-            emit(JSON.stringify({ error: { message: 'Codex declined this request.' } }))
-          }
-        }, (content) => emit(JSON.stringify({ choices: [{ delta: { content } }] })))
-        emit('[DONE]')
+          return result.stopReason === 'refusal'
+            ? { type: 'failure', message: 'Codex declined this request.' }
+            : { type: 'complete' }
+        }, (text) => { if (text) emit({ type: 'delta', text }) })
+        emit(final)
       } catch {
         if (!request.signal.aborted && !streamAbort.signal.aborted) {
           const message = signal.aborted ? 'The Codex reply timed out.' : 'Codex could not complete the reply. Check your connection and sign-in.'
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: { message } })}\n\n`))
+          controller.enqueue(encodeChatFrame({ type: 'failure', message }))
         }
       } finally {
         promptPending = false
-        if (!streamAbort.signal.aborted || !request.signal.aborted) {
-          try { controller.close() } catch { /* The response reader already closed. */ }
-        }
+        try { controller.close() } catch { /* The response reader already closed. */ }
       }
     },
     cancel() { streamAbort.abort() },
   })
-  return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform' } })
+  return chatStreamResponse(stream)
 }

@@ -1,6 +1,6 @@
 import { mutationOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
 import type { FileAction, SaveFileRequest } from './contracts/files'
-import { applyFileAction, getCodexStatus, listDirectory, readFile, saveFile, signInToCodex } from './workspace.functions'
+import { applyFileAction, getCodexStatus, getWorkspaceCapabilities, listDirectory, readFile, saveFile, signInToCodex } from './workspace.functions'
 
 export function directoryQueryOptions(segments: string[]) {
   return queryOptions({
@@ -10,7 +10,7 @@ export function directoryQueryOptions(segments: string[]) {
       if (!result.ok) throw new Error(result.message)
       return result.data
     },
-    staleTime: 0,
+    staleTime: 10_000,
     retry: false,
     meta: { ssr: false },
   })
@@ -93,3 +93,10 @@ export function codexSignInMutationOptions(queryClient: QueryClient) {
     },
   })
 }
+
+
+export const workspaceCapabilitiesQuery = queryOptions({
+  queryKey: ['workspace', 'capabilities'],
+  queryFn: ({ signal }) => getWorkspaceCapabilities({ signal }),
+  staleTime: Infinity,
+})

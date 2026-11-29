@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { languages } from '@codemirror/language-data'
 import { gruvboxDark } from '@uiw/codemirror-theme-gruvbox-dark'
 import CodeMirror, { EditorView, type Extension } from '@uiw/react-codemirror'
-import { FileCode2, X } from 'lucide-react'
+import { IconFileCode, IconX } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { fileQueryOptions, saveFileMutationOptions } from '../workspace.queries'
 
@@ -105,11 +105,11 @@ export default function FileEditor({ segments, switchBlocked, onClose, onProtect
           <FloatingPanel.Content className="file-editor-panel">
             <FloatingPanel.Header className="file-editor-header">
               <FloatingPanel.DragTrigger className="file-editor-drag">
-                <FileCode2 size={17} aria-hidden="true" />
+                <IconFileCode size={17} aria-hidden="true" />
                 <FloatingPanel.Title title={segments.join('/')}>{name}</FloatingPanel.Title>
               </FloatingPanel.DragTrigger>
               <FloatingPanel.Control>
-                <button type="button" className="icon-button editor-close" disabled={saving} onClick={requestClose} aria-label="Close editor"><X size={18} /></button>
+                <button type="button" className="icon-button editor-close" disabled={saving} onClick={requestClose} aria-label="Close editor"><IconX size={18} /></button>
               </FloatingPanel.Control>
             </FloatingPanel.Header>
             <FloatingPanel.Body className="file-editor-body">

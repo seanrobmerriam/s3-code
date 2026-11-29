@@ -62,3 +62,7 @@ export const getCodexStatus = createServerFn({ method: 'GET' })
 export const signInToCodex = createServerFn({ method: 'POST' })
   .middleware([localWorkspace])
   .handler(() => updateCodexAccount('login', getRequest().signal))
+
+
+export const getWorkspaceCapabilities = createServerFn({ method: 'GET' })
+  .handler(() => ({ fileDetails: true, providers: ['endpoint', 'codex'] } as const))

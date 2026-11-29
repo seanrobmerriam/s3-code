@@ -16,3 +16,11 @@ export const chatRequestSchema = z.object({
 
 export type Provider = z.infer<typeof providerSchema>
 export type Message = z.infer<typeof messageSchema>
+
+export const chatFrameSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('delta'), text: z.string().min(1) }),
+  z.object({ type: z.literal('complete') }),
+  z.object({ type: z.literal('failure'), message: z.string().min(1) }),
+])
+
+export type ChatFrame = z.infer<typeof chatFrameSchema>
