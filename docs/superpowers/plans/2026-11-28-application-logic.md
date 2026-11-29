@@ -36,7 +36,7 @@ Create `src/contracts/{workspace,files,chat,terminal,codex}.ts` and colocated co
 ## 2. Add typed server functions and Query
 
 **Files**  
-Create `src/workspace.functions.ts` and `src/workspace.queries.ts`. Update `src/router.tsx`, `src/local.server.ts`, `src/files.server.ts`, `src/codex.server.ts`, `src/codex-account.tsx`, and the file UI components.
+Create `src/workspace.functions.ts` and `src/workspace.queries.ts`. Update `src/router.tsx`, `src/local.server.ts`, `src/files.server.ts`, `src/codex.server.ts`, `src/components/codex-account.tsx`, and the file UI components.
 
 - [ ] Extract service functions from HTTP handlers and introduce GET server functions `listDirectory`, `readFile`, and `getCodexStatus`. Add POST server functions `saveFile`, `renameEntry`, `deleteEntry`, `revealEntry`, and `signInToCodex`. Use shared schemas in Start validators and keep Node-only imports in server modules. Keep compatibility handlers during the cutover and remove them after all in-app callers migrate.
 - [ ] Apply Start middleware to the new entry points with equivalent local access enforcement. Keep loopback binding, preserve server-side path containment and write-version checks, and keep file contents and provider credentials out of initial HTML. Test the request policy for document requests, same-origin RPC, and rejected origins before enabling loader calls to privileged operations.
@@ -46,7 +46,7 @@ Create `src/workspace.functions.ts` and `src/workspace.queries.ts`. Update `src/
 ## 3. Persist projects and chats with TanStack DB
 
 **Files**  
-Create `src/workspace.collections.ts` and `src/workspace.migration.ts`. Update the state wiring in `src/routes/index.tsx` and `src/sidebar-actions.tsx`.
+Create `src/workspace.collections.ts` and `src/workspace.migration.ts`. Update the state wiring in `src/routes/index.tsx` and `src/components/sidebar-actions.tsx`.
 
 - [ ] Add `@tanstack/react-db` and the compatible IndexedDB collection primitives. Initialize collections once per browser workspace after hydration. Use project rows and chat rows with stable IDs and explicit ordering in one IndexedDB object store so multi-row workspace mutations can commit atomically. Keep completed conversation messages nested in their chat. Persist the user message before opening the stream. Keep active response text in memory and commit the resulting assistant message at completion or interruption when the chat still exists.
 - [ ] Use live queries for the project list, per-project chat list, and selected conversation. Use optimistic collection mutations for rename and move, and await settlement before confirming a write. Move a chat by updating its project ID in a single row. Preserve the current project-delete behavior of moving its chats to the first remaining project, or to a newly created Workspace project if none remain. Use a single collection transaction for project deletion and chat reassignment. Coordinate cross-tab writes and verify the destination still exists against durable state before moving a chat.
@@ -56,7 +56,7 @@ Create `src/workspace.collections.ts` and `src/workspace.migration.ts`. Update t
 ## 4. Add typed navigation, shared UI state, and forms
 
 **Files**  
-Update `src/routes/index.tsx`, `src/sidebar-actions.tsx`, and `src/file-action-dialog.tsx`. Add `src/workspace-ui.store.ts`.
+Update `src/routes/index.tsx`, `src/components/sidebar-actions.tsx`, and `src/components/file-action-dialog.tsx`. Keep the workspace-scoped UI store in `src/components/workspace.tsx` and reusable presentation controls under `src/components/ui`.
 
 - [ ] Validate optional `project` and `chat` search fields with Zod on `/`. Use typed links and navigation, resolve IDs after DB startup, and fall back to the default project for missing IDs. Resolve a valid legacy selection as part of first-run migration when the URL omits selection, then replace the URL with the resolved selection.
 - [ ] Add `@tanstack/react-store` for drawer coordination and per-run status and reply text shared by the workspace, composer, and transcript. Scope it to a workspace instance. Keep provider credentials server-side and keep request cancellation with the stream lifecycle.
@@ -66,7 +66,7 @@ Update `src/routes/index.tsx`, `src/sidebar-actions.tsx`, and `src/file-action-d
 ## 5. Give Router and Table a file-browsing flow
 
 **Files**  
-Add `src/routes/files.tsx` and `src/files-table.tsx`. Reuse `src/workspace.queries.ts`, `src/files-drawer.tsx`, and the existing editor.
+Add `src/routes/files.tsx` and `src/components/files-table.tsx`. Reuse `src/workspace.queries.ts`, `src/components/files-drawer.tsx`, and the existing editor.
 
 - [ ] Add a Files route with validated directory, filter, and sort search params. Use `loaderDeps` for directory identity only. Keep file previews and privileged filesystem data browser-loaded. On client navigation, the Files loader awaits Query’s ensureQueryData for the directory. On the server, the loader skips the directory prefetch. On direct entry, SSR renders the shell and the file query loads after hydration. Render the directory through the same query options, with explicit pending, empty, retry, and error states.
 - [ ] Exercise SSR Query hydration with a small shell capabilities query backed by Start and limited to public, static provider availability and feature flags. Have the shell loader call `ensureQueryData` and the shell consume the same options. Inspect the dehydrated output for the expected flags and absence of paths, file data, account status, or credentials.
@@ -76,7 +76,7 @@ Add `src/routes/files.tsx` and `src/files-table.tsx`. Reuse `src/workspace.queri
 ## 6. Finish the stream boundaries and showcase documentation
 
 **Files**  
-Update `src/routes/api.chat.ts`, `src/routes/api.terminal.ts`, `src/chat-client.ts`, `src/chat.server.ts`, `src/codex.server.ts`, `src/terminal-drawer.tsx`, `src/terminal.server.ts`, and `README.md`.
+Update `src/routes/api.chat.ts`, `src/routes/api.terminal.ts`, `src/chat-client.ts`, `src/chat.server.ts`, `src/codex.server.ts`, `src/components/terminal-drawer.tsx`, `src/terminal.server.ts`, and `README.md`.
 
 - [ ] Keep chat as a Start server route and normalize upstream provider events into shared, runtime-validated delta, completion, and failure frames. Parse across chunk boundaries, handle premature disconnect and malformed events, and propagate cancellation to the provider.
 - [ ] Keep terminal transport as a Start server route, with validated start, write, and resize requests and validated start metadata. Carry terminal output as bytes. Preserve session limits and clean up the PTY when the drawer closes or the stream disconnects.

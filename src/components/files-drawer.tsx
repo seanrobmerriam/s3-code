@@ -7,8 +7,8 @@ import { TreeView } from '@ark-ui/react/tree-view'
 import { ChevronRight, File, FileCode2, Folder, FolderOpen, Link, Pencil, Terminal, Trash2, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState, type KeyboardEvent } from 'react'
 
-import type { DirectoryEntry } from './contracts/files'
-import { directoryQueryOptions, fileActionMutationOptions } from './workspace.queries'
+import type { DirectoryEntry } from '../contracts/files'
+import { directoryQueryOptions, fileActionMutationOptions } from '../workspace.queries'
 import { FileActionDialog } from './file-action-dialog'
 
 const FileEditor = lazy(() => import('./file-editor'))

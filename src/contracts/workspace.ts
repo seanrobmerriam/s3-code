@@ -49,3 +49,7 @@ export function resolveWorkspaceSelection(workspace: WorkspaceSnapshot, search: 
     ? { project: project.id, chat: chat.id }
     : { project: project?.id ?? workspace.projects[0].id }
 }
+
+export const workspaceNameSchema = z.string().trim()
+  .min(1, 'Enter a name.')
+  .max(60, 'Use 60 characters or fewer.')

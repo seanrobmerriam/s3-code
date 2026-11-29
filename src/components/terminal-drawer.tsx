@@ -3,7 +3,7 @@ import { Portal } from '@ark-ui/react/portal'
 import { Terminal, useTerminal, type TerminalCore } from '@wterm/react'
 import { ChevronDown, Folder, Terminal as TerminalIcon } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { TerminalCommand } from './contracts/terminal'
+import type { TerminalCommand } from '../contracts/terminal'
 
 function terminalRequest(body: TerminalCommand, signal: AbortSignal) {
   return fetch('/api/terminal', {

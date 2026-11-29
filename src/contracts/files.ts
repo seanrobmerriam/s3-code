@@ -1,7 +1,8 @@
 import { z } from 'zod'
 
 export const pathSegmentSchema = z.string().min(1)
-  .refine((part) => part !== '.' && part !== '..' && !part.includes('/') && !part.includes('\0'))
+  .refine((part) => part !== '.' && part !== '..' && !part.includes('/') && !part.includes('\0'),
+    'Enter a single file or folder name.')
 export const pathSegmentsSchema = z.array(pathSegmentSchema).max(128)
 export const fileVersionSchema = z.string().regex(/^[a-f0-9]{64}$/)
 export const entryKindSchema = z.enum(['directory', 'file'])
@@ -16,9 +17,10 @@ export const saveFileRequestSchema = entry.extend({
 })
 
 const revealCommand = selectableEntry.extend({ action: z.literal('reveal') })
+export const fileRenameNameSchema = pathSegmentSchema.refine((name) => name.trim().length > 0, 'Enter a file or folder name.')
 const renameCommand = selectableEntry.extend({
   action: z.literal('rename'),
-  name: pathSegmentSchema.refine((name) => name.trim().length > 0),
+  name: fileRenameNameSchema,
 })
 const deleteCommand = selectableEntry.extend({ action: z.literal('delete') })
 

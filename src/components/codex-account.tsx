@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { codexSignInMutationOptions, codexStatusQuery } from './workspace.queries'
+import { codexSignInMutationOptions, codexStatusQuery } from '../workspace.queries'
 
 export function CodexAccount() {
   const queryClient = useQueryClient()

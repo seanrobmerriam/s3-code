@@ -6,7 +6,7 @@ import { gruvboxDark } from '@uiw/codemirror-theme-gruvbox-dark'
 import CodeMirror, { EditorView, type Extension } from '@uiw/react-codemirror'
 import { FileCode2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { fileQueryOptions, saveFileMutationOptions } from './workspace.queries'
+import { fileQueryOptions, saveFileMutationOptions } from '../workspace.queries'
 
 const editorLabel = EditorView.contentAttributes.of({ 'aria-label': 'File contents' })
 const basicSetup = { foldGutter: true, highlightActiveLine: true }

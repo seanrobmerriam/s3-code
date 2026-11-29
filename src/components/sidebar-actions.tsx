@@ -1,11 +1,14 @@
 import { Dialog } from '@ark-ui/react/dialog'
 import { Menu } from '@ark-ui/react/menu'
+import { useForm } from '@tanstack/react-form'
+import { useSelector } from '@tanstack/react-store'
 import { Link } from '@tanstack/react-router'
 import { Portal } from '@ark-ui/react/portal'
 import { FolderPlus, Pencil, Settings, Trash2 } from 'lucide-react'
-import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import type { Provider } from './contracts/chat'
-import type { Project, WorkspaceSearch } from './contracts/workspace'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { Provider } from '../contracts/chat'
+import { workspaceNameSchema, type Project, type WorkspaceSearch } from '../contracts/workspace'
+import { FieldError } from './ui/field-error'
 
 type Target = { id: string; kind: 'project' | 'chat' }
 export type SidebarAction = 'settings' | 'move' | 'rename' | 'delete'
@@ -80,67 +83,80 @@ export function SidebarActionDialog({ selection, name, provider, projectId, proj
   projects: Project[]
   chatCount: number
   onCancel: () => void
-  onSubmit: (values: SidebarValues) => void
+  onSubmit: (values: SidebarValues) => Promise<boolean>
 }) {
   const fieldId = useId()
-  const [nextName, setNextName] = useState(name)
-  const [nextProvider, setNextProvider] = useState<Provider | undefined>(provider)
   const destinations = projects.filter((project) => project.id !== projectId)
-  const [destination, setDestination] = useState(destinations[0]?.id ?? '')
   const { action, kind } = selection
   const deleting = action === 'delete'
   const moving = action === 'move'
   const settings = action === 'settings'
   const title = settings ? 'Project settings' : moving ? 'Add to project' : `${deleting ? 'Delete' : 'Rename'} ${kind}`
   const hasName = settings || action === 'rename'
-  const valid = hasName ? !!nextName.trim() : !moving || !!destination
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (valid) onSubmit({ name: nextName.trim(), provider: nextProvider, projectId: destination })
-  }
+  const form = useForm({
+    defaultValues: { name, provider, projectId: destinations[0]?.id ?? '' } satisfies SidebarValues,
+    onSubmit: async ({ value }) => {
+      if (moving && !value.projectId) return
+      await onSubmit({ ...value, name: hasName ? workspaceNameSchema.parse(value.name) : value.name })
+    },
+  })
+  const pending = useSelector(form.store, (state) => state.isSubmitting)
 
   return (
-    <Dialog.Root open role={deleting ? 'alertdialog' : 'dialog'} onOpenChange={({ open }) => { if (!open) onCancel() }}>
+    <Dialog.Root open role={deleting ? 'alertdialog' : 'dialog'} onOpenChange={({ open }) => { if (!open && !pending) onCancel() }}>
       <Portal>
         <Dialog.Backdrop className="scrim" />
         <Dialog.Positioner className="project-position">
           <Dialog.Content className="project-dialog sidebar-action-dialog">
             <Dialog.Title>{title}</Dialog.Title>
-            <form onSubmit={submit}>
-              {hasName && <>
-                <label htmlFor={fieldId}>{kind === 'project' ? 'Project name' : 'Chat name'}</label>
-                <input id={fieldId} value={nextName} onChange={(event) => setNextName(event.target.value)} maxLength={60} required />
-              </>}
-              {settings && <div className="sidebar-action-field">
-                <label htmlFor={`${fieldId}-provider`}>Default provider for new chats</label>
-                <select id={`${fieldId}-provider`} value={nextProvider ?? ''} onChange={(event) => {
-                  const value = event.target.value
-                  setNextProvider(value === 'codex' || value === 'endpoint' ? value : undefined)
-                }}>
-                  <option value="">Use workspace default</option>
-                  <option value="endpoint">Model endpoint</option>
-                  <option value="codex">Codex</option>
-                </select>
-              </div>}
-              {moving && (destinations.length ? <>
-                <Dialog.Description>Move <strong>{name}</strong> to another project.</Dialog.Description>
-                <label htmlFor={fieldId}>Project</label>
-                <select id={fieldId} value={destination} onChange={(event) => setDestination(event.target.value)}>
-                  {destinations.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}
-                </select>
-              </> : <Dialog.Description>Create another project before moving this chat.</Dialog.Description>)}
+            <form onSubmit={(event) => { event.preventDefault(); void form.handleSubmit() }}>
+              {hasName && <form.Field name="name" validators={{ onChange: workspaceNameSchema, onSubmit: workspaceNameSchema }}>
+                {(field) => <>
+                  <label htmlFor={fieldId}>{kind === 'project' ? 'Project name' : 'Chat name'}</label>
+                  <input id={fieldId} value={field.state.value} maxLength={60} required disabled={pending}
+                    aria-invalid={!!field.state.meta.errors.length} aria-describedby={field.state.meta.errors.length ? `${fieldId}-error` : undefined}
+                    onBlur={field.handleBlur} onChange={(event) => field.handleChange(event.target.value)} />
+                  <FieldError id={`${fieldId}-error`} errors={field.state.meta.errors} />
+                </>}
+              </form.Field>}
+              {settings && <form.Field name="provider">
+                {(field) => <div className="sidebar-action-field">
+                  <label htmlFor={`${fieldId}-provider`}>Default provider for new chats</label>
+                  <select id={`${fieldId}-provider`} value={field.state.value ?? ''} disabled={pending} onChange={(event) => {
+                    const value = event.target.value
+                    field.handleChange(value === 'codex' || value === 'endpoint' ? value : undefined)
+                  }}>
+                    <option value="">Use workspace default</option>
+                    <option value="endpoint">Model endpoint</option>
+                    <option value="codex">Codex</option>
+                  </select>
+                </div>}
+              </form.Field>}
+              {moving && (destinations.length ? <form.Field name="projectId">
+                {(field) => <>
+                  <Dialog.Description>Move <strong>{name}</strong> to another project.</Dialog.Description>
+                  <label htmlFor={fieldId}>Project</label>
+                  <select id={fieldId} value={field.state.value} disabled={pending} onChange={(event) => field.handleChange(event.target.value)}>
+                    {destinations.map((project) => <option value={project.id} key={project.id}>{project.name}</option>)}
+                  </select>
+                </>}
+              </form.Field> : <Dialog.Description>Create another project before moving this chat.</Dialog.Description>)}
               {deleting && <Dialog.Description>
                 Delete <strong>{name}</strong>?
                 {kind === 'project' && chatCount > 0 && ` Its chats will move to ${destinations[0]?.name ?? 'a new Workspace project'}.`}
                 {kind === 'chat' && ' This removes its conversation history.'}
               </Dialog.Description>}
-              <div className="dialog-actions">
-                <Dialog.CloseTrigger>Cancel</Dialog.CloseTrigger>
-                <button type="submit" className={deleting ? 'file-delete-button' : undefined} disabled={!valid}>
-                  {deleting ? 'Delete' : moving ? 'Move chat' : settings ? 'Save settings' : 'Rename'}
-                </button>
-              </div>
+              <form.Subscribe selector={(state) => state.canSubmit && (!hasName || !!state.values.name.trim())
+                && (!moving || destinations.some((project) => project.id === state.values.projectId))}>
+                {(canSubmit) => (
+                  <div className="dialog-actions">
+                    <Dialog.CloseTrigger disabled={pending}>Cancel</Dialog.CloseTrigger>
+                    <button type="submit" className={deleting ? 'file-delete-button' : undefined} disabled={pending || !canSubmit}>
+                      {deleting ? 'Delete' : moving ? 'Move chat' : settings ? 'Save settings' : 'Rename'}
+                    </button>
+                  </div>
+                )}
+              </form.Subscribe>
             </form>
           </Dialog.Content>
         </Dialog.Positioner>
