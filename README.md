@@ -4,12 +4,11 @@ S3 Code is a local coding workspace built with TanStack Start. It provides proje
 
 ## Screenshots
 
-![A Codex conversation with project and chat navigation](docs/screenshots/codex-chat.png)
+![The new-chat composer with its provider selector and prompt suggestions](docs/screenshots/new-chat.png)
+
 
 <details>
-<summary>New chat, files, editor, and terminal</summary>
-
-![The new-chat composer with its provider selector and prompt suggestions](docs/screenshots/new-chat.png)
+<summary>files, editor, and terminal</summary>
 
 ![The Files drawer showing the workspace directory tree](docs/screenshots/file-tree.png)
 
