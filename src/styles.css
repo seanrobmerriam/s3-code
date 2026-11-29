@@ -120,7 +120,6 @@ h1 { margin: 19px 0 6px; font-size: clamp(29px, 4.3vw, 46px); font-weight: 700; 
 .terminal-body { flex: 1; min-height: 0; overflow: hidden; padding: 8px 14px; }
 .terminal-body > div { height: 100%; }
 .wterm.theme-gruvbox-dark {
-  --term-font-family: var(--app-font);
   --term-bg: var(--background);
   --term-fg: var(--text);
   --term-cursor: var(--text);

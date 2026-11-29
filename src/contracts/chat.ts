@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 export const providerSchema = z.enum(['endpoint', 'codex'])
+export const defaultProvider = 'codex' satisfies z.infer<typeof providerSchema>
 export const messageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),

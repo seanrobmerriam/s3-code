@@ -40,11 +40,11 @@ Projects and conversations are stored in IndexedDB through TanStack DB. On first
 
 ### Model endpoint
 
-The default provider is Ollama at `http://127.0.0.1:11434/v1` with `qwen2.5-coder:7b`. Install and start Ollama, then run `ollama pull qwen2.5-coder:7b`. For another OpenAI-compatible provider, copy `.env.example` to `.env`, set `AI_BASE_URL` and `AI_MODEL`, and supply `AI_API_KEY` if required. Restart S3 Code after editing `.env`.
+The **Model endpoint** option uses Ollama at `http://127.0.0.1:11434/v1` with `qwen2.5-coder:7b`. Install and start Ollama, then run `ollama pull qwen2.5-coder:7b`. For another OpenAI-compatible provider, copy `.env.example` to `.env`, set `AI_BASE_URL` and `AI_MODEL`, and supply `AI_API_KEY` if required. Restart S3 Code after editing `.env`.
 
 ### Codex with ChatGPT
 
-In a new chat, select **Codex**. If Codex already has a ChatGPT login for your local OS account, the app reuses it. Otherwise, select **Sign in with ChatGPT**, complete sign-in in the browser that opens, and wait for **ChatGPT connected** before sending a message.
+**Codex** is the default provider for new chats. It uses your ChatGPT subscription through Codex. If Codex already has a ChatGPT login for your local OS account, the app reuses it. Otherwise, select **Sign in with ChatGPT**, complete sign-in in the browser that opens, and wait for **ChatGPT connected** before sending a message.
 
 Codex runs in read-only mode through the Agent Client Protocol. Codex manages its credentials on the machine running S3 Code, and usage follows the account's Codex limits. Signing in connects the provider to the local app.
 

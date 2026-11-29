@@ -1,5 +1,5 @@
 import { chatStreamResponse, normalizeEndpointReply } from './chat-stream.server'
-import { chatRequestSchema } from './contracts/chat'
+import { chatRequestSchema, defaultProvider } from './contracts/chat'
 import { streamCodexReply } from './codex.server'
 import { isLocalRequest } from './local.server'
 
@@ -7,7 +7,7 @@ export async function handleChat(request: Request) {
   if (!isLocalRequest(request)) return new Response('Forbidden', { status: 403 })
   const parsed = chatRequestSchema.safeParse({
     messages: await request.json().catch(() => null),
-    provider: request.headers.get('x-chat-provider') ?? 'endpoint',
+    provider: request.headers.get('x-chat-provider') ?? defaultProvider,
   })
   if (!parsed.success) return new Response('Invalid conversation', { status: 400 })
   const { messages, provider } = parsed.data

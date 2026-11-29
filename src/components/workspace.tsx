@@ -9,7 +9,7 @@ import {
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import Markdown from 'react-markdown'
 import { streamReply } from '../chat-client'
-import type { Provider } from '../contracts/chat'
+import { defaultProvider, type Provider } from '../contracts/chat'
 import { resolveWorkspaceSelection, workspaceNameSchema, type Chat } from '../contracts/workspace'
 import { CodexAccount } from './codex-account'
 import { FilesDrawer } from './files-drawer'
@@ -58,7 +58,8 @@ export function Workspace() {
   const selection = resolveWorkspaceSelection(data, search)
   const project = data.projects.find(({ id }) => id === selection.project) ?? data.projects[0]
   const chat = data.chats.find(({ id }) => id === selection.chat)
-  const provider = (chat ? chat.provider : project.provider ?? data.provider) ?? 'endpoint'
+  // Older conversations without a saved provider originally used the model endpoint.
+  const provider = chat ? chat.provider ?? 'endpoint' : project.provider ?? data.provider ?? defaultProvider
   const actionProject = sidebarAction?.kind === 'project' ? data.projects.find((item) => item.id === sidebarAction.id) : undefined
   const actionChat = sidebarAction?.kind === 'chat' ? data.chats.find((item) => item.id === sidebarAction.id) : undefined
 
