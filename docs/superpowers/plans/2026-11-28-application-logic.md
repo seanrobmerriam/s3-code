@@ -86,8 +86,22 @@ Update `src/routes/api.chat.ts`, `src/routes/api.terminal.ts`, `src/chat-client.
 ## 7. Adopt Tabler icons and refresh the README
 
 - [x] Install and use [`@tabler/icons-react`](https://www.npmjs.com/package/@tabler/icons-react) in the TanStack Start web app. Replace Lucide imports with individually imported Tabler glyphs and preserve accessible labels on icon-only controls.
-- [ ] Install and use [`@tabler/icons-react-native`](https://www.npmjs.com/package/@tabler/icons-react-native) in a React Native target, with its required peers scoped to that target. The current repository ships a web app. Decide the native target scope before adding its build tooling, and verify both targets resolve their intended icon package.
+- [x] Install and use [`@tabler/icons-react-native`](https://www.npmjs.com/package/@tabler/icons-react-native) in the Expo app under `apps/mobile`. Scope the native dependencies to that app and verify that Expo bundles its project screen for iOS and Android.
 - [x] Update `README.md` to reflect the shipped application logic and feature set. Cover setup, providers, filesystem and terminal behavior, browser data storage and migration, the TanStack feature map, and test, typecheck, build, and preview commands. Verify the documented steps against the shipped app.
+
+## 8. Package desktop releases for macOS and Linux
+
+- [ ] Prototype a shared desktop launcher around the production TanStack Start app. Evaluate Electron Forge first because the app already depends on a Node runtime and native PTY bindings. Bundle the runtime, rebuild or package `node-pty` per OS and architecture, and keep the server bound to loopback.
+- [ ] Give the packaged app a stable storage origin or provide an explicit migration so upgrades retain browser-owned projects and chats. Start the workspace in a user-selected directory and shut down the server, provider adapters, and PTYs on quit.
+- [ ] Produce a macOS DMG for Apple Silicon first. Add an Intel build if it is a supported target. Use Developer ID signing, notarization, and ticket stapling. Verify Gatekeeper and first launch on a clean Mac. [Apple packaging guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution)
+- [ ] Start Linux distribution with a `.deb` for Ubuntu and Debian and a portable archive. Decide on RPM, AppImage, or additional architectures based on the supported distributions. Test installation, launch, file actions, and terminal behavior on clean Linux systems. [Electron Forge makers](https://www.electronforge.io/config/makers)
+- [ ] Add versioned CI artifacts, checksums, and a draft GitHub Release after clean-machine smoke tests. Cover chat, workspace persistence across an upgrade, file editing, and terminal start and shutdown before making installers public.
+
+## 9. Ship Expo builds for iOS and Android
+
+- [ ] Define the mobile release feature set before store submission. The current Expo app saves projects locally. If mobile gains access to desktop workspace features, design an authenticated connection and workspace authorization before exposing any desktop service.
+- [ ] Add signed production EAS profiles alongside the existing preview and simulator profiles. Verify a device build on each platform, including safe areas, keyboard behavior, persistence after app restart, and upgrades.
+- [ ] Use TestFlight for iOS and Google Play internal testing for Android before store rollout. Prepare store metadata, screenshots, and the privacy disclosures that match the shipped features. Release through the App Store and Google Play once the device and store checks pass. [Expo store submission guide](https://docs.expo.dev/deploy/submit-to-app-stores/)
 
 ## Reference documentation
 

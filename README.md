@@ -68,6 +68,25 @@ Codex runs in read-only mode through the Agent Client Protocol. Codex manages it
 
 When you navigate to File details, Router validates the directory search parameter, then the loader prefetches that directory into Query through a Start server function. The table subscribes to the same query options. Direct requests render the shell and load the directory after hydration. Only public workspace capabilities are prefetched into the server-rendered shell.
 
+## Expo mobile app
+
+The [Expo app](apps/mobile) is a native workspace for iOS and Android. It uses Tabler's React Native icons and saves project names on the device. Chat, Codex sign-in, file editing, and the terminal are currently available in the web workspace.
+
+```sh
+cd apps/mobile
+npm ci
+npm start
+```
+
+Open the project in a compatible Expo Go client, or use `npm run ios` or `npm run android` with the corresponding simulator or emulator. `npm run bundle` exports the JavaScript bundles for both platforms.
+
+The included [Expo Build profiles](apps/mobile/eas.json) support an Android preview APK and an iOS Simulator build. Run these commands from `apps/mobile` with an Expo account.
+
+```sh
+npx eas-cli@latest build --platform android --profile preview
+npx eas-cli@latest build --platform ios --profile simulator
+```
+
 ## Build and verify
 
 ```sh

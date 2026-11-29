@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "S3 Code",
+    "slug": "s3-code-mobile",
+    "version": "1.0.0",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "com.seanrobmerriam.s3code",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.seanrobmerriam.s3code"
+    }
+  }
+}
